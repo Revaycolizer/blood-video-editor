@@ -1,0 +1,25 @@
+namespace blood_video_editor
+
+/// The thumbnail strip of the open clip. Idle: no clip yet. Loading: the strip job runs (a timer is wanted).
+/// Ready: the image, shown. Failed: the "no thumbnails" placeholder; trimming still works.
+pub enum StripState { Idle, Loading, Ready(StripImg), Failed }
+
+/// Begin: a clip was probed, the job starts. Ready(img, cached): the job finished; cached false = the cache
+/// could not be written (strip from memory). Failed: ffmpeg missing or failed, or the file was short.
+pub enum StripMsg { Begin, Ready(StripImg, bool), Failed(AppError) }
+
+pub fn step_strip(s: StripState, move m: StripMsg) -> (StripState, Vec<Effect>) {
+    match m {
+        .Begin => (StripState.Loading, [])
+        .Ready(img, cached) => {
+            let fx: Vec<Effect> = if cached { [] } else { [Effect.ShowError(user_text(AppError.CacheUnwritable))] }
+            (StripState.Ready(img), fx)
+        }
+        .Failed(e) => (StripState.Failed, [Effect.ShowError(user_text(e))])
+    }
+}
+
+/// True only while the job runs: a finished or failed strip needs no timer.
+pub fn moving_strip(s: StripState) -> bool {
+    match s { .Loading => true, _ => false }
+}

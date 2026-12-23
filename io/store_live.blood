@@ -1,0 +1,42 @@
+namespace blood_video_editor
+
+/// The only Fs user besides Proc.Live and probe_clip. Real disk in the app, MemFs in tests.
+pub layer Store.Live: Store needs { std.sys.Fs } {
+    fn exists(p: str) -> bool {
+        try { std.sys.Fs.exists(p)? } catch { _ => false }
+    }
+
+    fn read(p: str) -> Vec<u8> fails { AppError } {
+        try { std.sys.Fs.read(p)? } catch { _ => fail AppError.CannotRead }
+    }
+
+    fn write_atomic(p: str, bytes: Vec<u8>) fails { AppError } {
+        try { std.sys.Fs.write_atomic(p, bytes)? } catch { _ => fail AppError.DiskFull }
+    }
+
+    fn rename(a: str, b: str) fails { AppError } {
+        try { std.sys.Fs.rename(a, b)? } catch { _ => fail AppError.DiskFull }
+    }
+
+    fn link_new(a: str, b: str) fails { AppError } {
+        let oa = std.path.OsPath.from_str(a)
+        let ob = std.path.OsPath.from_str(b)
+        try { std.sys.Fs.link_os(oa, ob)? } catch { _ => fail AppError.DiskFull }
+    }
+
+    fn remove(p: str) fails { AppError } {
+        let there = try { std.sys.Fs.exists(p)? } catch { _ => false }
+        if there {
+            try { std.sys.Fs.remove(p)? } catch { _ => fail AppError.DiskFull }
+        }
+    }
+
+    fn stat(p: str) -> (u64, i64) fails { AppError } {
+        let st = try { std.sys.Fs.stat(p)? } catch { _ => fail AppError.CannotRead }
+        (st.len, st.modified.ns)
+    }
+
+    fn ensure_dir(p: str) fails { AppError } {
+        try { std.sys.Fs.make_dir_all(p)? } catch { _ => fail AppError.DiskFull }
+    }
+}

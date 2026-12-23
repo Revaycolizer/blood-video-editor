@@ -1,0 +1,16 @@
+namespace blood_video_editor
+
+/// The cache's file access as a service, so jobs run against memory or a full disk in tests.
+/// Errors are AppError: DiskFull for a failed write, CannotRead for a failed read or stat.
+/// `remove` of a missing file is Ok. `link_new` fails when `b` already exists.
+/// Store.Live over `provide { std.sys.MemFs }` is the in-memory store (no separate Mem layer).
+pub service Store {
+    fn exists(p: str) -> bool
+    fn read(p: str) -> Vec<u8> fails { AppError }
+    fn write_atomic(p: str, bytes: Vec<u8>) fails { AppError }
+    fn rename(a: str, b: str) fails { AppError }
+    fn link_new(a: str, b: str) fails { AppError }
+    fn remove(p: str) fails { AppError }
+    fn stat(p: str) -> (u64, i64) fails { AppError }
+    fn ensure_dir(p: str) fails { AppError }
+}

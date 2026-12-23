@@ -1,0 +1,27 @@
+namespace blood_video_editor
+
+/// A disk that is full: reads, exists and stat work, every write fails with DiskFull.
+pub layer Store.Full: Store needs { std.sys.Fs } {
+    fn exists(p: str) -> bool {
+        try { std.sys.Fs.exists(p)? } catch { _ => false }
+    }
+
+    fn read(p: str) -> Vec<u8> fails { AppError } {
+        try { std.sys.Fs.read(p)? } catch { _ => fail AppError.CannotRead }
+    }
+
+    fn write_atomic(p: str, bytes: Vec<u8>) fails { AppError } { fail AppError.DiskFull }
+
+    fn rename(a: str, b: str) fails { AppError } { fail AppError.DiskFull }
+
+    fn link_new(a: str, b: str) fails { AppError } { fail AppError.DiskFull }
+
+    fn remove(p: str) fails { AppError } { fail AppError.DiskFull }
+
+    fn stat(p: str) -> (u64, i64) fails { AppError } {
+        let st = try { std.sys.Fs.stat(p)? } catch { _ => fail AppError.CannotRead }
+        (st.len, st.modified.ns)
+    }
+
+    fn ensure_dir(p: str) fails { AppError } { fail AppError.DiskFull }
+}

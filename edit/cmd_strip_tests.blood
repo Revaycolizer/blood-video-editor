@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+// tclip() lives in strip_tests.blood.
+
+fn find_arg(a: Vec<str>, want: str) -> u64 {
+    let n: u64 = 0
+    let i: u64 = 0
+    while i < a.len() {
+        if a[i] == want { n = n + 1 }
+        i = i + 1
+    }
+    n
+}
+
+test "cmd_strip_argv_special_chars" {
+    let c = tclip("/v/a b\"c;d$(x).mp4", 1, 2, 320, 180, 3000)
+    let a = strip_argv(c, Strip.for_clip(c, STRIP_W), "/c/k.rgba.part")
+    assert a[0] == ffmpeg_path()
+    assert find_arg(a.clone(), "/v/a b\"c;d$(x).mp4") == 1
+    assert a[a.len() - 1] == "/c/k.rgba.part"
+    let d = tclip("-evil.mp4", 1, 2, 320, 180, 3000)
+    assert find_arg(strip_argv(d, Strip.for_clip(d, STRIP_W), "o"), "./-evil.mp4") == 1
+}
+
+test "cmd_strip_has_fps_scale_tile" {
+    let c = tclip("/v/a.mp4", 1, 2, 320, 180, 3000)
+    let a = strip_argv(c, Strip.for_clip(c, STRIP_W), "/c/k.rgba.part")
+    assert find_arg(a.clone(), "-i") == 1
+    let want = ["-nostdin", "-v", "error", "-y", "-i", "/v/a.mp4", "-vf",
+        "fps=10000/3000,scale=-2:64,tile=10x1:padding=0:color=black",
+        "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", "/c/k.rgba.part"]
+    let i: u64 = 0
+    while i < want.len() {
+        assert a[i + 1] == want[i]
+        i = i + 1
+    }
+    assert a.len() == want.len() + 1
+}

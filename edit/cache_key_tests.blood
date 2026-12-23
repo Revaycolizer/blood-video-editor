@@ -1,0 +1,37 @@
+namespace blood_video_editor
+
+// tclip() lives in strip_tests.blood.
+
+test "cache_key_stable" {
+    // FNV-1a 64 reference vectors
+    assert fnv1a64(std.bytes.of_str("")) == 14695981039346656037
+    assert hex16(fnv1a64(std.bytes.of_str("a"))) == "af63dc4c8601ec8c"
+    assert hex16(255) == "00000000000000ff"
+    let c = tclip("/v/a.mp4", 100, 200, 320, 180, 3000)
+    let s = Strip.for_clip(c, STRIP_W)
+    let k = cache_key(c, s)
+    assert k == cache_key(c, s)
+    assert k.len() == 16 + "-10x114x64".len() && k.ends_with("-10x114x64")
+    let f = cache_file(c, s, "/base")
+    assert f == "/base/blood-video-editor/${k}.rgba"
+}
+
+test "cache_key_changes_with_size_mtime_path" {
+    let a = tclip("/v/a.mp4", 100, 200, 320, 180, 3000)
+    let s = Strip.for_clip(a, STRIP_W)
+    let k = cache_key(a, s)
+    assert cache_key(tclip("/v/a.mp4", 101, 200, 320, 180, 3000), s) != k
+    assert cache_key(tclip("/v/a.mp4", 100, 201, 320, 180, 3000), s) != k
+    assert cache_key(tclip("/v/b.mp4", 100, 200, 320, 180, 3000), s) != k
+    // fields are separated: size 1 + mtime 23 is not size 12 + mtime 3
+    assert cache_key(tclip("/p", 1, 23, 320, 180, 3000), s) != cache_key(tclip("/p", 12, 3, 320, 180, 3000), s)
+}
+
+test "cache_key_differs_per_geometry" {
+    let c = tclip("/v/a.mp4", 100, 200, 320, 180, 3000)
+    let a = cache_key(c, Strip.for_clip(c, STRIP_W))
+    let b = cache_key(c, Strip.for_clip(c, 456))
+    assert a != b && a.ends_with("-10x114x64") && b.ends_with("-4x114x64")
+    // same file, same hash part: only the geometry suffix differs
+    assert a[0..16] == b[0..16]
+}

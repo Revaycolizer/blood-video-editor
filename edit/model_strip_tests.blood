@@ -1,0 +1,30 @@
+namespace blood_video_editor
+
+// Pure: StripMsg through step(), no process, no Fs. tclip() lives in strip_tests.blood.
+
+fn tiny_img() -> StripImg { StripImg { w: 1, h: 1, bytes: [1, 2, 3, 4] } }
+
+fn is_ready(s: StripState) -> bool { match s { .Ready(i) => i.bytes.len() == 4, _ => false } }
+fn is_loading(s: StripState) -> bool { match s { .Loading => true, _ => false } }
+fn is_failed(s: StripState) -> bool { match s { .Failed => true, _ => false } }
+
+test "model_strip_states" {
+    let s = AppState.new()
+    assert !moving(s, 0) && !is_loading(s.strip.clone())
+    // Begin: loading, the loop must keep its frame timer
+    let (s, fx) = step(move s, Msg.Strip(StripMsg.Begin), 0)
+    assert is_loading(s.strip.clone()) && moving(s, 0) && fx.len() == 0
+    // Ready and cached: image kept, timer stops, no message
+    let (r, fx) = step(move s, Msg.Strip(StripMsg.Ready(tiny_img(), true)), 5)
+    assert is_ready(r.strip.clone()) && !moving(r, 5) && fx.len() == 0
+    // Ready but not cached: still shown, one warning line
+    let (w, fx) = step(AppState.new(), Msg.Strip(StripMsg.Ready(tiny_img(), false)), 5)
+    assert is_ready(w.strip.clone()) && fx.len() == 1 && fx[0] == Effect.ShowError("thumbnail cache not writable")
+    // Failed: placeholder, timer stops, trimming state untouched, status says why
+    let (f, fx) = step(AppState.new(), Msg.Strip(StripMsg.Failed(AppError.StripFailed)), 6)
+    assert is_failed(f.strip.clone()) && !moving(f, 6)
+    assert fx.len() == 1 && fx[0] == Effect.ShowError("no thumbnails")
+    // a new clip starts loading again, replacing a ready strip
+    let (again, _) = step(move r, Msg.Strip(StripMsg.Begin), 7)
+    assert is_loading(again.strip.clone())
+}

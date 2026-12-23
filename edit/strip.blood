@@ -1,0 +1,45 @@
+namespace blood_video_editor
+
+// Thumbnail strip geometry (UI section 6, D8). Pure: no process, no clock, no Fs.
+pub const TILE_W: u64 = 114
+pub const TILE_H: u32 = 64
+/// Inner trim-panel width at the default 1120 window. Fixed at open: a resize never changes the cache key.
+pub const STRIP_W: u32 = 1048
+
+/// n tiles of tile_w x tile_h, in one `tile=nx1` image.
+pub struct Strip { pub n: u32, pub tile_w: u32, pub tile_h: u32 }
+
+/// A decoded strip: raw rgba, exactly w*h*4 bytes (w = n*tile_w).
+pub struct StripImg { pub w: u32, pub h: u32, pub bytes: Vec<u8> }
+
+/// Nearest even width for height 64 at the clip's aspect, like ffmpeg `scale=-2:64`. No height: 16:9.
+fn tile_width(w: u32, h: u32) -> u32 {
+    if w == 0 || h == 0 { return TILE_W.to_u32() }
+    let x = (TILE_H.to_u64() * w.to_u64() + h.to_u64()) / (2 * h.to_u64())
+    let even = if x < 1 { 1 } else { x }
+    (even * 2).to_u32()
+}
+
+/// n = clamp(ceil(width_px / 114), 4, 16).
+pub fn Strip.for_clip(clip: Clip, width_px: u32) -> Strip {
+    let n = (width_px.to_u64() + TILE_W - 1) / TILE_W
+    let n = if n < 4 { 4 } else if n > 16 { 16 } else { n }
+    Strip { n: n.to_u32(), tile_w: tile_width(clip.width, clip.height), tile_h: TILE_H }
+}
+
+/// Tile LEFT edges i*dur/n: `fps=n/dur` samples at t = i*dur/n from 0, so tile i shows the frame at its left edge.
+pub fn thumb_positions(strip: Strip, dur_ms: u64) -> Vec<u64> {
+    let out: Vec<u64> = []
+    let n = strip.n.to_u64()
+    let i: u64 = 0
+    while i < n {
+        out.push(i * dur_ms / n)
+        i = i + 1
+    }
+    out
+}
+
+/// Bytes a complete strip file must have.
+pub fn strip_len(strip: Strip) -> u64 {
+    strip.n.to_u64() * strip.tile_w.to_u64() * strip.tile_h.to_u64() * 4
+}
