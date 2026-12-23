@@ -18,5 +18,5 @@ win_drag "$X0" "$Y" $((X0 + N * DX)) "$Y" "$N"; rc=$?
 sleep 1.2                                 # the last frame job answers
 echo "drag rc=$rc steps=$N dx=$DX window=${WIN_W}x${WIN_H}"
 win_close
-echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"
+echo "left: [$(pgrep -x bve | tr '\n' ' ')]"
 exit "$rc"

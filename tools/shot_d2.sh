@@ -18,7 +18,7 @@ open_clip() { : > "$ERR"; win_start bash -c 'exec env BVE_OPEN="$1" BVE_TIMING=1
 echo "== loading (fresh cache $BVE_CACHE_DIR; strip ffmpeg child paused)"
 open_clip "$F/real.mp4" || exit 1
 for i in $(seq 1 200); do k=$(pgrep -P "$WIN_PID" -x ffmpeg | head -1); [ -n "$k" ] && break; sleep 0.02; done
-if [ -n "$k" ]; then kill -STOP "$k"; echo "paused own child ffmpeg pid $k"; else echo "no strip ffmpeg seen"; fi
+if [ -n "$k" ]; then kill -STOP "$k"; trap 'kill -CONT "$k" 2>/dev/null; win_close' EXIT INT TERM; echo "paused own child ffmpeg pid $k"; else echo "no strip ffmpeg seen"; fi
 sleep 3; grab loading; [ -n "$k" ] && kill -CONT "$k"
 wait_for "$ERR" strip_ms 30 >/dev/null; echo "strip_ms=$(grep -m1 '^strip_ms' "$ERR")"; sleep 1.5
 echo "== ready: In by key I at the playhead (2.5 s), Out dragged to ~9 s, playhead dragged to ~6.5 s"
@@ -28,7 +28,7 @@ win_drag $((68 + 217 + 100)) 580 $((68 + 563)) 580 10; sleep 1.2     # playhead 
 grab ready; win_close
 echo "== exporting (In 0.5 s, Out 11.8 s, re-encode) and locked (drag attempt while it runs)"
 drive_export "$F/real.mp4" 500 11800 12000 "$ERR" || { win_close; exit 1; }
-sleep 0.7; k=$(pgrep -P "$WIN_PID" -x ffmpeg | head -1); [ -n "$k" ] && kill -STOP "$k"   # hold the export at ~60% (own child)
+sleep 0.7; k=$(pgrep -P "$WIN_PID" -x ffmpeg | head -1); [ -n "$k" ] && { kill -STOP "$k"; trap 'kill -CONT "$k" 2>/dev/null; win_close' EXIT INT TERM; }   # hold the export at ~60% (own child; every exit path resumes it)
 echo "export child $k paused"; grab exporting
 win_drag $((68 + 217)) $HY $((68 + 400)) $HY 6; win_click 640 580; win_key i; sleep 0.5; grab locked
 echo "export_ms lines so far: $(grep -c '^export_ms=' "$ERR")"

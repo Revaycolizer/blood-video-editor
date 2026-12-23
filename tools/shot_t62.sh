@@ -1,4 +1,5 @@
 #!/bin/bash
+# STALE (g1 check): the expected ring sizes below are the T6.2 layout and the ring colour also matches the testsrc clip, so it reports FAIL on the current UI; recalibrate before use.
 # T6.2 window screenshots (UI-SAFE, tools/win_safe.sh only): the keyboard focus ring (F1) and the Tab order (F2).
 # Scene A: Tab x6 around the ring, then Shift+Tab x1. Scene B: Tab to In, Right nudges it, Tab on to Open.
 # The ring is found in each shot by its colour (#93baed): its size and position
@@ -38,4 +39,4 @@ sleep 5
 LAST=""; step Tab ring-in 22x88; step Right ring-in-nudged 22x88      # one frame right: ring and handle move
 step Tab ring-out 22x88; step Tab ring-strip 1056x74; step Tab ring-action 128x44; step Tab ring-open 80x44
 win_close
-echo "left: [$(pgrep -f '[s]cratch/tmp/bve')] rc=$rc"; exit $rc
+echo "left: [$(pgrep -x bve)] rc=$rc"; exit $rc

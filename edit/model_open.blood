@@ -16,14 +16,16 @@ pub enum OpenMsg {
     ProbeFailed(AppError),
 }
 
-/// `clip` is the last clip that opened fine; a failed open never clears it.
-pub struct OpenState { pub phase: Phase, pub clip: Option<Clip> }
+/// `clip` is the last clip that opened fine; a failed open never clears it. With a clip the phase goes back to Ready
+/// and the error rides in `err` (the status line); without one the phase is Failed and `err` stays empty.
+pub struct OpenState { pub phase: Phase, pub clip: Option<Clip>, pub err: str }
 
-pub fn OpenState.new() -> OpenState { OpenState { phase: .NoClip, clip: .None } }
+pub fn OpenState.new() -> OpenState { OpenState { phase: .NoClip, clip: .None, err: "" } }
 
 fn failed(s: OpenState, e: AppError) -> (OpenState, Vec<Effect>) {
     let why = user_text(e)
-    (OpenState { phase: .Failed(why.clone()), clip: s.clip.clone() }, [Effect.ShowError(why)])
+    if s.clip.is_some() { return (OpenState { phase: .Ready, clip: s.clip.clone(), err: why.clone() }, [Effect.ShowError(why)]) }
+    (OpenState { phase: .Failed(why.clone()), clip: .None, err: "" }, [Effect.ShowError(why)])
 }
 
 pub fn step_open(s: OpenState, m: OpenMsg) -> (OpenState, Vec<Effect>) {
@@ -33,10 +35,10 @@ pub fn step_open(s: OpenState, m: OpenMsg) -> (OpenState, Vec<Effect>) {
             if s.phase == Phase.Probing { return (s.clone_state(), []) }
             (s.clone_state(), [Effect.PickFile])
         }
-        .Picked(path) => (OpenState { phase: .Probing, clip: s.clip.clone() }, [Effect.Probe(path.clone())])
+        .Picked(path) => (OpenState { phase: .Probing, clip: s.clip.clone(), err: "" }, [Effect.Probe(path.clone())])
         .Cancelled => (s.clone_state(), [])
         .Missing => failed(s, AppError.ZenityMissing)
-        .Probed(c) => (OpenState { phase: .Ready, clip: .Some(c.clone()) }, [])
+        .Probed(c) => (OpenState { phase: .Ready, clip: .Some(c.clone()), err: "" }, [])
         .ProbeFailed(e) => failed(s, e)
     }
 }
@@ -45,5 +47,5 @@ pub fn step_open(s: OpenState, m: OpenMsg) -> (OpenState, Vec<Effect>) {
 pub fn moving_open(s: OpenState) -> bool { s.phase == Phase.Probing }
 
 fn OpenState.clone_state(s: OpenState) -> OpenState {
-    OpenState { phase: s.phase.clone(), clip: s.clip.clone() }
+    OpenState { phase: s.phase.clone(), clip: s.clip.clone(), err: s.err.clone() }
 }

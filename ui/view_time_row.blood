@@ -15,6 +15,7 @@ pub fn view_time_row(s: AppState, mut v: ui.View<Msg>) {
     v.row("time_row", box) { mut v =>
         v.label_styled(fmt_tc(s.trim.scrub.want_ms, n, d), now)
         v.label_styled("/ ${fmt_tc(s.trim.dur, n, d)}", total)
+        if s.open.err.len() > 0 { view_status(s.open.err.clone(), mut v) }
         v.space()
         v.label_styled("Frame ${frame_index(s.trim.scrub.want_ms, n, d)}", frame)
     }

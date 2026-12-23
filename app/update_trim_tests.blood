@@ -5,7 +5,7 @@ namespace blood_video_editor
 
 fn open_clip(mut a: App) {
     let c = tclip("/a.mp4", 3, 2, 320, 180, 3000)
-    a.st.open = OpenState { phase: .Ready, clip: .Some(c.clone()) }
+    a.st.open = OpenState { phase: .Ready, clip: .Some(c.clone()), err: "" }
     let (s, _) = step(AppState { open: a.st.open.clone(), ..AppState.new() }, Msg.Trim(TrimMsg.Clip(c)), 0)
     a.st = s
 }

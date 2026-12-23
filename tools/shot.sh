@@ -22,7 +22,7 @@ shot info BVE_OPEN="$TMPDIR/t.mp4" || exit 1
 shot error BVE_OPEN="$TMPDIR/bad.mp4" || exit 1
 
 win_start env BVE_X=1 "$BIN" || exit 1
-sleep 3; win_click $((WIN_W - 53)) 44 || echo "click rc=$?"
+sleep 3; win_click 953 20 || echo "click rc=$?"   # header Open button (window 1120x680)
 z=""; for i in $(seq 1 50); do z=$(pgrep -P "$WIN_PID" zenity | head -1); [ -n "$z" ] && break; sleep 0.2; done
 if [ -z "$z" ]; then echo "zenity: NOT FOUND under pid $WIN_PID"; win_close; exit 1; fi
 zid=""; for i in $(seq 1 50); do # the zenity window id by PID: first one that is mapped and larger than 50 px
@@ -38,4 +38,4 @@ done
 echo "dialog: shot $(identify -format '%wx%h' "$SH/f1-dialog.png")"
 kill "$z" 2>/dev/null; sleep 1; win_shot "$SH/f1-after-dialog.png"
 win_close
-echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"
+echo "left: [$(pgrep -x bve | tr '\n' ' ')]"

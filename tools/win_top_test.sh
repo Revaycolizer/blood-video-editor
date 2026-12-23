@@ -20,4 +20,4 @@ win_click 100 100 2>/dev/null; ok "$?" 2 "covered A: click refused"
 m1=$(DISPLAY="$WIN_DISPLAY" xdotool getmouselocation); [ "$m0" = "$m1" ] && echo "PASS pointer unchanged" || { echo "FAIL pointer moved"; rc=1; }
 WIN_PID=$bP; WIN_ID=$bI; win_close
 WIN_PID=$aP; WIN_ID=$aI; sleep 0.5; win_shot "$F"; ok "$?" 0 "B closed: A accepted again"; rm -f "$F"
-win_close; sleep 0.5; echo "left: [$(pgrep -f '[s]cratch/tmp/ui5')]"; exit $rc
+win_close; sleep 0.5; echo "left: [$(pgrep -x ui5)]"; exit $rc

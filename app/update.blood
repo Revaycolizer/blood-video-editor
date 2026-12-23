@@ -6,12 +6,14 @@ namespace blood_video_editor
 pub struct Loop {
     pub table: Table, pub dialog: Option<Pending>, pub tick_armed: bool, pub im: Images,
     pub job: Option<StripJob>, pub base: str, pub strip_t0: u64, pub t_win: u64, pub still: Stills, pub exp: Option<ExpRun>,
+    pub open_later: bool,
 }
 pub struct App { pub st: AppState, pub lp: Loop }
 
 pub fn App.new() -> App {
     App { st: AppState.new(), lp: Loop {
         table: Table.new(), dialog: .None, tick_armed: false, im: Images.new(), job: .None, base: "", strip_t0: 0, t_win: 0, still: Stills.new(), exp: .None,
+        open_later: false,
     } }
 }
 
@@ -19,7 +21,7 @@ pub fn App.new() -> App {
 pub fn App.close(move a: App) needs { Proc, Store, std.sys.Process } {
     export_exit(mut a)
     let App { st: _, lp } = move a
-    let Loop { table, dialog: _, tick_armed: _, im: _, job: _, base: _, strip_t0: _, t_win: _, still: _, exp: _ } = move lp
+    let Loop { table, dialog: _, tick_armed: _, im: _, job: _, base: _, strip_t0: _, t_win: _, still: _, exp: _, open_later: _ } = move lp
     Table.close(move table)
 }
 
@@ -31,12 +33,6 @@ fn arm(mut a: App, mut cmds: ui.Cmds<Msg>, now_ms: u64) {
     if wait == 0 { return }
     cmds.after(std.time.millis(wait.to_i64()), Msg.Tick)
     a.lp.tick_armed = true
-}
-
-/// Loop start: a Tick armed before the loop existed (BVE_OPEN) went to a throwaway sink; arm it on the real one.
-pub fn App.kick(mut a: App, mut cmds: ui.Cmds<Msg>) needs { std.sys.Clock } {
-    a.lp.tick_armed = false
-    arm(mut a, mut cmds, std.sys.Clock.now() / 1_000_000)
 }
 
 /// The update function: reads the Clock once, steps the model for the message and for each message its

@@ -21,7 +21,7 @@ pub fn main() -> u8 {
         if open.len() > 0 {
             Table.script(mut app.lp.table, [open.clone()], 0)
             provide { Dialog.Fixed } {
-                App.open_now(mut app)
+                app.lp.open_later = true
                 run_app("Blood Editor", 1120.0, 680.0, move app, o)
             }
         } else {

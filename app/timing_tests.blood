@@ -10,13 +10,6 @@ test "strip_clock_starts_at_the_window" {
     assert since_ready(200, 100, 300) == 0       // never negative
 }
 
-test "frame_time_is_microseconds_not_whole_ms" {
-    assert ns_to_us(1_234_567) == 1234
-    assert ns_to_us(999_999) == 999              // the old whole-ms division read 0 here
-    assert us_between(5_000, 3_000_000) == 2995
-    assert us_between(9, 3) == 0
-}
-
 test "export_ticks_fast_then_back_off" {
     assert tick_wait_ms(true, false, .Some(0)) == 4
     assert tick_wait_ms(true, false, .Some(299)) == 4

@@ -4,6 +4,7 @@ namespace blood_video_editor
 pub fn ffmpeg_path() -> str { "/usr/bin/ffmpeg" }
 pub fn ffprobe_path() -> str { "/usr/bin/ffprobe" }
 pub fn zenity_path() -> str { "/usr/bin/zenity" }
+pub fn xdg_open_path() -> str { "/usr/bin/xdg-open" }
 
 /// `<base>/blood-video-editor`; the base is given, never read here.
 pub fn cache_dir(base: str) -> str {

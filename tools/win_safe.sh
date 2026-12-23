@@ -4,6 +4,7 @@
 # window-relative and refused (return 2, no xdotool call) outside 0..W, 0..H. No full-screen capture, no wmctrl listing.
 WIN_DISPLAY="${WIN_DISPLAY:-:1}"
 . "$(dirname "${BASH_SOURCE[0]}")/win_top.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/win_close.sh"
 WIN_PID=""; WIN_ID=""; WIN_X=0; WIN_Y=0; WIN_W=0; WIN_H=0
 
 win_start() {
@@ -45,7 +46,7 @@ win_click() {
   win_move "$1" "$2" || return 2
   local w; w=$(DISPLAY="$WIN_DISPLAY" xdotool getmouselocation --shell | sed -n 's/^WINDOW=//p')
   [ "$w" = "$WIN_ID" ] || { echo "win_click: pointer not over own window (covered?), no click" >&2; return 3; }
-  DISPLAY="$WIN_DISPLAY" xdotool click 1
+  WIN_T_CLICK=$(date +%s%N); DISPLAY="$WIN_DISPLAY" xdotool click 1   # the clock of the click itself (m4 external clock)
 }
 win_drag() { # x0 y0 x1 y1 steps
   _win_top || return 2
@@ -59,16 +60,6 @@ win_key() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" xdotool key --window "$WI
 win_resize() { [ -n "$WIN_ID" ] && [ "$1" -ge 100 ] && [ "$2" -ge 100 ] && DISPLAY="$WIN_DISPLAY" xdotool windowsize "$WIN_ID" "$1" "$2" && sleep 2 && win_geom; }  # own window only
 win_shot() { _win_top || return 2; DISPLAY="$WIN_DISPLAY" import -window "$WIN_ID" "$1"; }
 win_name_of_pid() { local id; id=$(DISPLAY="$WIN_DISPLAY" xdotool search --pid "$1" 2>/dev/null | head -1); [ -n "$id" ] && DISPLAY="$WIN_DISPLAY" xdotool getwindowname "$id"; }
-win_wm_close() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" wmctrl -ic "$WIN_ID"; }
-
-win_close() { # idempotent: kill own PID only
-  [ -n "$WIN_PID" ] || return 0
-  kill "$WIN_PID" 2>/dev/null
-  local i; for i in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$WIN_PID" 2>/dev/null || break; sleep 0.2; done
-  kill -9 "$WIN_PID" 2>/dev/null; wait "$WIN_PID" 2>/dev/null
-  WIN_PID=""; WIN_ID=""; return 0
-}
-
 win_selftest() { # builds nothing; needs scratch/tmp/ui5 (tools/ui-build.sh spike/ui5 ui5.main <out>)
   local bin="$HOME/pipeline/blood-video-editor/scratch/tmp/ui5" m0 m1 f pid
   cd "$HOME/pipeline/blood-video-editor" || return 1
@@ -83,7 +74,7 @@ win_selftest() { # builds nothing; needs scratch/tmp/ui5 (tools/ui-build.sh spik
   [ -n "$1" ] && [ "${1#-}" -le $((WIN_W + 5)) ] && [ "$1" -ge $((WIN_W - 5)) ] && [ "$2" -le $((WIN_H + 5)) ] && [ "$2" -ge $((WIN_H - 5)) ] \
     && echo "PASS shot ${1}x${2} matches window" || echo "FAIL shot size '$sz' vs ${WIN_W}x${WIN_H}"
   win_close
-  if ! kill -0 "$pid" 2>/dev/null && [ -z "$(pgrep -f [s]cratch/tmp/ui5)" ]; then echo "PASS close, no window left"; else echo "FAIL close"; fi
+  if ! kill -0 "$pid" 2>/dev/null && [ -z "$(pgrep -x ui5)" ]; then echo "PASS close, no window left"; else echo "FAIL close"; fi
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then

@@ -60,3 +60,15 @@ test "update_export_cancel_removes_part" {
         App.close(move a)
     }
 }
+
+test "update_export_reveal_runs_one_xdg_open_and_reaps_it" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = App.new()
+        a.st.export = ExportState.Done("/v/a-trim.mp4", "")
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Export(ExportMsg.Reveal), mut cmds)
+        // one child, already finished (code kept, nothing left to poll)
+        assert Table.spawn_count(a.lp.table) == 1 && a.lp.table.code[0].is_some()
+        App.close(move a)
+    }
+}

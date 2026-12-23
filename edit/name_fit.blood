@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+// A file name that must fit a pixel width (labels never clip or wrap by themselves). The width is an estimate from
+// the byte (1/10 px at the 13 px UI face, on the wide side), so a name is always shorter than the room, never longer.
+
+/// Estimated width of one byte in 1/10 px. Bytes of a multi-byte char count 4.5 px each (a wide glyph is ~13 px).
+fn byte_w(b: u8) -> u64 {
+    if b >= 128u8 { return 45 }
+    if b == 105u8 || b == 108u8 || b == 106u8 || b == 46u8 || b == 44u8 || b == 58u8 || b == 59u8 || b == 33u8 || b == 124u8 || b == 39u8 || b == 32u8 { return 45 }
+    if b == 109u8 || b == 119u8 || b == 77u8 || b == 87u8 || b == 64u8 { return 130 }
+    if b >= 65u8 && b <= 90u8 { return 100 }
+    90
+}
+
+fn text_w(s: str) -> u64 {
+    let w: u64 = 0
+    for i in 0..s.len() { w = w + byte_w(s.byte(i)) }
+    w
+}
+
+const TAIL_BYTES: u64 = 8
+
+/// `s` when it fits `max_px`; else its head, `...`, and its last 8 bytes (the extension survives), cut on char
+/// boundaries. Never longer than `max_px` by the estimate; a width below the ellipsis and tail gives `...`.
+pub fn fit_name(s: str, max_px: u64) -> str {
+    let room = max_px * 10
+    if text_w(s.clone()) <= room { return s.clone() }
+    let t = if s.len() > TAIL_BYTES { s.len() - TAIL_BYTES } else { 0 }
+    while t < s.len() && s.byte(t) >= 128u8 && s.byte(t) < 192u8 { t = t + 1 }
+    let tail = s[t..s.len()].clone()
+    let used = text_w("...") + text_w(tail.clone())
+    if used >= room { return "..." }
+    let n: u64 = 0
+    let w: u64 = 0
+    while n < t && w + byte_w(s.byte(n)) <= room - used { w = w + byte_w(s.byte(n)); n = n + 1 }
+    let head = s[0..s.floor_char_boundary(n)].clone()
+    "${head}...${tail}"
+}

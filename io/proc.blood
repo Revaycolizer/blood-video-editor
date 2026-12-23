@@ -23,6 +23,8 @@ pub service Proc {
 /// polls. A poll waits at most POLL_STEP_MS, so the real wait stays near 3 s (shorter if the child keeps writing).
 pub const PROBE_MS: u64 = 3000
 pub const POLL_STEP_MS: u64 = 20
+/// Longest the UI thread waits for xdg-open to hand the folder to the file manager.
+pub const REVEAL_MS: u64 = 1000
 
 /// Spawn, poll until the child is done or `budget_ms` of polling is used, return everything it printed. One spawn.
 /// A child still running at the deadline is aborted (killed): code -1, so the UI thread never hangs on it.

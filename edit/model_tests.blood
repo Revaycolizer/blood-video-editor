@@ -41,12 +41,25 @@ test "step_probe_failed_keeps_previous_clip" {
     let (s, _) = feed(AppState.new(), OpenMsg.Probed(sample_clip("/v/a.mp4")))
     let (s, _) = feed(move s, OpenMsg.Picked("/v/b.mp4"))
     let (f, fx) = feed(move s, OpenMsg.ProbeFailed(AppError.CannotRead))
-    assert f.open.phase == Phase.Failed("cannot read file")
+    // the previous clip stays Ready; the error is a separate status line
+    assert f.open.phase == Phase.Ready && f.open.err == "cannot read file"
     assert fx.len() == 1 && fx[0] == Effect.ShowError("cannot read file")
     let c = f.open.clip.clone().get()?
     assert c.path == "/v/a.mp4"
     let (m, mfx) = feed(move f, OpenMsg.Missing)
-    assert m.open.phase == Phase.Failed("file dialog needs zenity: install it") && mfx.len() == 1
+    assert m.open.phase == Phase.Ready && m.open.err == "file dialog needs zenity: install it" && mfx.len() == 1
+    let (p, _) = feed(move m, OpenMsg.Picked("/v/c.mp4"))
+    assert p.open.err == "" && p.open.phase == Phase.Probing
+}
+
+test "failed_open_keeps_export_ready" {
+    let s = mx_ready()
+    assert export_ready(s.open.clone(), s.trim.clone())
+    let (s, _) = step(s, Msg.Open(OpenMsg.Picked("/v/x.txt")), 50)
+    let (s, _) = step(s, Msg.Open(OpenMsg.ProbeFailed(AppError.CannotRead)), 60)
+    assert s.open.err == "cannot read file" && export_ready(s.open.clone(), s.trim.clone())
+    let (s, _) = step(s, Msg.Open(OpenMsg.Cancelled), 70)
+    assert s.open.err == "cannot read file"
 }
 
 test "moving_false_when_idle" {

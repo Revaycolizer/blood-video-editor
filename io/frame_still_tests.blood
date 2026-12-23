@@ -1,0 +1,36 @@
+namespace blood_video_editor
+
+// Frame 0 is kept beside the strip (same key): the second open of a clip starts no ffmpeg at all. Helpers
+// (fclip, fpart, flen, fseed, fgot) live in frame_job_tests.blood.
+
+test "frame_zero_is_cached_and_a_hit_spawns_nothing" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        fseed(fpart(), flen())?
+        let t = Table.new()
+        let a = frame_run(mut t, fclip(), 0, fpart(), "/cache")
+        assert Table.spawn_count(t) == 1 && fgot(a) == flen()
+        // second open: no child, same bytes, nothing left behind
+        let b = frame_run(mut t, fclip(), 0, fpart(), "/cache")
+        assert Table.spawn_count(t) == 1 && fgot(b) == flen()
+        // abort of a hit must not touch another child
+        let j = frame_start(mut t, fclip(), 0, fpart(), "/cache")
+        frame_abort(mut t, j)
+        assert Table.spawn_count(t) == 1
+        // a changed file (mtime) has another key: a new child; a later frame is never cached
+        let c = frame_run(mut t, tclip("/v/a.mp4", 100, 201, 320, 180, 3000), 0, fpart(), "/cache")
+        assert Table.spawn_count(t) == 2 && fgot(c) == 0
+        Table.close(move t)
+    }
+}
+
+test "frame_later_than_zero_is_not_cached" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        fseed(fpart(), flen())?
+        let t = Table.new()
+        let a = frame_run(mut t, fclip(), 500, fpart(), "/cache")
+        fseed_q(fpart(), flen())
+        let b = frame_run(mut t, fclip(), 500, fpart(), "/cache")
+        assert Table.spawn_count(t) == 2 && fgot(a) == flen() && fgot(b) == flen()
+        Table.close(move t)
+    }
+}

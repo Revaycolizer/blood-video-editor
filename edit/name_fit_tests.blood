@@ -1,0 +1,20 @@
+namespace blood_video_editor
+
+test "fit_name_keeps_short_names_and_the_extension_of_long_ones" {
+    assert fit_name("clip.mp4", 200) == "clip.mp4"
+    let long = "a_very_long_holiday_recording_of_the_whole_family_trip_2026_final_cut_v7.mp4"
+    let f = fit_name(long.clone(), 200)
+    assert f.ends_with("v7.mp4") && f.contains("...") && f.starts_with("a_very")
+    assert text_w(f.clone()) <= 2000 && f.len() < long.len()
+    // the widest letters still fit
+    let w = fit_name("WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW.mp4", 216)
+    assert text_w(w.clone()) <= 2160 && w.ends_with(".mp4")
+}
+
+test "fit_name_cuts_on_char_boundaries_and_survives_tiny_room" {
+    let u = fit_name("ééééééééééééééééééééééééééééééééééééééé.mp4", 120)
+    assert u.contains("...") && u.ends_with(".mp4") && text_w(u.clone()) <= 1200
+    for i in 0..u.len() { assert u.byte(i) != 0u8 }
+    assert fit_name("some_long_name_here.mp4", 10) == "..."
+    assert fit_name("", 0) == ""
+}

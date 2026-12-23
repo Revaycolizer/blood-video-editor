@@ -11,7 +11,7 @@ fn clip_at(path: str) -> Clip {
 
 fn state_with(clip: Clip) -> AppState {
     let s = AppState.new()
-    s.open = OpenState { phase: .Ready, clip: .Some(clip.clone()) }
+    s.open = OpenState { phase: .Ready, clip: .Some(clip.clone()), err: "" }
     s
 }
 
@@ -61,7 +61,20 @@ test "ui_info_formats_clip" {
     let n = v.decl.bytes.len()
     for i in 0..n { assert v.decl.bytes[i] >= 32 && v.decl.bytes[i] != 127 }
     let f = AppState.new()
-    f.open = OpenState { phase: .Failed("cannot read file"), clip: .None }
+    f.open = OpenState { phase: .Failed("cannot read file"), clip: .None, err: "" }
     let ft = all_text(drawn(f))
     assert ft.contains("cannot read file") && ft.contains("!")
+}
+
+test "ui_failed_open_with_clip_keeps_player_and_shows_status" {
+    let s = state_with(clip_at("/v/a.mp4"))
+    s.open.err = "cannot read file"
+    let t = all_text(drawn(s))
+    assert t.contains("cannot read file") && t.contains("!") && t.contains("Frame ") && !t.contains("Open a clip to begin")
+}
+
+test "ui_long_clip_name_is_cut_by_width_in_header_and_details" {
+    let name = "a_very_long_holiday_recording_of_the_whole_family_trip_2026_final_cut_with_all_the_extras_v7.mp4"
+    let t = all_text(drawn(state_with(clip_at("/v/${name}"))))
+    assert !t.contains(name) && t.contains("...") && t.contains("v7.mp4") && t.contains("a_very")
 }

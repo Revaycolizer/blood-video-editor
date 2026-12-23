@@ -18,17 +18,20 @@ pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from
     let code = 0u8
     let frames: u64 = 0
     defer { if !clean { r.abort_turn() } }
-    // BVE_OPEN already ran `on` before this loop with a throwaway sink: arm its Tick here, for real.
-    let kick = r.begin_windowless_on()
-    App.kick(mut a, mut kick)
-    match move r.end_windowless_on(move kick) {
-        .Done => {}
-        .Draw { .. } => {}
-        .On { .. } => {}
-        .ShellChange { .. } => {}
-    }
     while !done && !r.should_exit() {
         clean = false
+        if frames > 0 && a.lp.open_later {
+            // BVE_OPEN: opened after the first frame, between two turns, on a real sink
+            a.lp.open_later = false
+            let k = r.begin_windowless_on()
+            App.open_now(mut a, mut k)
+            match move r.end_windowless_on(move k) {
+                .Done => {}
+                .Draw { .. } => {}
+                .On { .. } => {}
+                .ShellChange { .. } => {}
+            }
+        }
         r.sh.clear()
         // F7: the layout is fixed at the opening size (STRIP_W is sized for 1120). Blood 0.0.19 `ui.app` has a minimum
         // size only (no maximum, no resizable flag), and `window_with(.., min: 1120x680)` was measured to leave the

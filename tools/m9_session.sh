@@ -33,5 +33,5 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   done
   printf '%s' "$all" | stats "M9 session peak RSS (VmHWM)" kB
   echo "baseline (idle, not a session peak; tools/m_size_mem.sh):"; nice -n 19 taskset -c 0-2,6-8 bash "$D/m_size_mem.sh" "$BIN" 5 | tail -2
-  rm -rf "$W9"; echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"
+  rm -rf "$W9"; echo "left: [$(pgrep -x bve)]"
 fi

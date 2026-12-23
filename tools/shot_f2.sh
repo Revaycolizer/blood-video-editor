@@ -25,4 +25,4 @@ rm -rf "$BVE_CACHE_DIR"; rm -f "$SH"/f2-skeleton-*.png
 run strip-real 1 || exit 1
 echo "cache: $(find "$BVE_CACHE_DIR" -type f | wc -l) file(s)"
 run strip-cache 0 || exit 1
-echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"
+echo "left: [$(pgrep -x bve)]"

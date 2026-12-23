@@ -3,24 +3,43 @@ namespace blood_video_editor
 /// What a poll of the frame job returned. Failed keeps the caller's last frame (the job never touches it).
 pub enum FramePoll { Waiting, Ready(StripImg), Failed(AppError) }
 
-/// One frame job: ONE ffmpeg child writing one rgba frame to `part`, then the bytes are read through Store.
-pub struct FrameJob { w: u64, h: u64, part: str, k: Handle }
+/// One frame job: ONE ffmpeg child writing one rgba frame to `part`, then the bytes are read through Store. Frame 0
+/// is also kept beside the strip (`still`, same key): a hit is `hit` and starts no child (`k` is then unused).
+pub struct FrameJob { w: u64, h: u64, part: str, k: Handle, still: str, hit: Option<StripImg> }
 
 /// Temp file of one request; the seq keeps an aborted older child from writing into a newer job's file.
 pub fn frame_part(base: str, seq: u64) -> str { "${cache_dir(base)}/frame-${seq}.rgba.part" }
 
 fn drop_part(p: str) needs { Store } { let _ = try { Store.remove(p)? } catch { _ => () } }
 
-/// Spawn the one ffmpeg for the frame at `ms` (`-ss` before `-i`, one frame, output to `part`).
+/// `<strip cache file>.still`: frame 0 at the strip's key (path + size + mtime), so a changed file never hits.
+fn still_path(clip: Clip, base: str) -> str { "${cache_file(clip.clone(), Strip.for_clip(clip, STRIP_W), base)}.still" }
+
+fn still_hit(p: str, w: u64, h: u64) -> Option<StripImg> needs { Store } {
+    let size = try { Store.stat(p.clone())?.0 } catch { _ => return .None }
+    if size != w * h * 4 { return .None }
+    let bytes = try { Store.read(p)? } catch { _ => return .None }
+    if bytes.len() != w * h * 4 { return .None }
+    .Some(StripImg { w: w.to_u32(), h: h.to_u32(), bytes })
+}
+
+/// Spawn the one ffmpeg for the frame at `ms` (`-ss` before `-i`, one frame, output to `part`); frame 0 with a cached
+/// still spawns nothing.
 pub fn frame_start(mut t: Table, clip: Clip, ms: u64, part: str, base: str) -> FrameJob needs { Proc, Store } {
     let (w, h) = frame_size(clip.clone())
-    let _ = try { Store.ensure_dir(cache_dir(base))? } catch { _ => () }
+    let _ = try { Store.ensure_dir(cache_dir(base.clone()))? } catch { _ => () }
+    let still = if ms == 0 { still_path(clip.clone(), base) } else { "" }
+    if still.len() > 0 {
+        let hit = still_hit(still.clone(), w, h)
+        if hit.is_some() { return FrameJob { w, h, part: part.clone(), k: Handle { id: 0 }, still, hit } }
+    }
     let k = Proc.spawn(mut t, frame_argv(clip, ms, part.clone()))
-    FrameJob { w, h, part: part.clone(), k }
+    FrameJob { w, h, part: part.clone(), k, still, hit: .None }
 }
 
 /// Abort the running child and drop its temp file (a newer fire is due, or the drag was cancelled).
 pub fn frame_abort(mut t: Table, j: FrameJob) needs { Proc, Store } {
+    if j.hit.is_some() { return }
     Proc.abort(mut t, j.k)
     drop_part(j.part)
 }
@@ -32,6 +51,7 @@ fn frame_fail(j: FrameJob, move e: AppError) -> FramePoll needs { Store } {
 
 /// One poll (POLL_MS). Done: exit code, then the file must be exactly w*h*4 bytes; the temp is removed either way.
 pub fn frame_poll(mut t: Table, j: FrameJob) -> FramePoll needs { Proc, Store } {
+    if j.hit.clone() is .Some(i) { return .Ready(i) }
     let c = Proc.poll(mut t, j.k, POLL_MS)
     if !c.done { return .Waiting }
     let code = match Proc.try_wait(mut t, j.k) { .Some(n) => n, .None => -1 }
@@ -43,6 +63,7 @@ pub fn frame_poll(mut t: Table, j: FrameJob) -> FramePoll needs { Proc, Store } 
     let bytes = try { Store.read(j.part.clone())? } catch { _ => return frame_fail(j, AppError.FrameFailed) }
     drop_part(j.part.clone())
     if bytes.len() != want { return .Failed(AppError.FrameFailed) }
+    if j.still.len() > 0 { let _ = try { Store.write_atomic(j.still.clone(), bytes.clone())? } catch { _ => () } }
     .Ready(StripImg { w: j.w.to_u32(), h: j.h.to_u32(), bytes })
 }
 

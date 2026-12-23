@@ -37,5 +37,5 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   blk "M8 binary size, idle RSS"         $P bash "$D/m_size_mem.sh" "$BIN" "$N"
   blk "M8b wgpu shared library"          bash -c 'for f in "$TMPDIR"/wgpu/lib/*.so; do [ -f "$f" ] && echo "$(stat -c "%s bytes" "$f") $(basename "$f")"; done'
   blk "M9 session peak RSS"              $P bash "$D/m9_session.sh" "$N"
-  echo; echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"; echo "measure done $(date +%T)"
+  echo; echo "left: [$(pgrep -x bve)]"; echo "measure done $(date +%T)"
 fi

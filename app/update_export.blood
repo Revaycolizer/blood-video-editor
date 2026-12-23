@@ -38,14 +38,15 @@ pub fn export_note(mut a: App, m: ExportMsg, now_ms: u64, mut more: Vec<Msg>) ne
         .Start => export_begin(mut a, now_ms, mut more)
         .Cancel => export_exit(mut a)
         .Reveal => {
-            if a.st.export.clone() is .Done(p, _) { let _ = Proc.spawn(mut a.lp.table, ["xdg-open", dir_of(p)]) }
+            // bounded run: the child is polled to its exit and reaped, so no handle or zombie is left behind
+            if a.st.export.clone() is .Done(p, _) { let _ = proc_run_for(mut a.lp.table, [xdg_open_path(), dir_of(p)], REVEAL_MS) }
         }
         _ => {}
     }
 }
 
 /// One poll of the export child per Tick (no busy loop: the read waits EXPORT_TICK_MS for the first 300 ms, then POLL_MS). The answer is a message.
-pub fn poll_export(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store, std.sys.Env, std.sys.Stdio } {
+pub fn poll_export(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store, std.sys.Clock, std.sys.Env, std.sys.Stdio } {
     let slot = std.mem.replace(mut a.lp.exp, .None)
     match slot {
         .None => {}
@@ -57,7 +58,9 @@ pub fn poll_export(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, St
                 }
                 .Done(plan) => {
                     let tag = if plan.mode == ExportMode.Copy { " mode=copy" } else { " mode=reencode" }
-                    emit_tag("export_ms", now_ms - r.t0, tag)
+                    // click to saved: a fresh clock after the finish (rename and the length probe are inside it)
+                    let end_ms = std.sys.Clock.now() / 1_000_000
+                    emit_tag("export_ms", if end_ms > r.t0 { end_ms - r.t0 } else { 0 }, tag)
                     more.push(Msg.Export(ExportMsg.Finished(plan.out_path.clone(), late_note(plan.clone()))))
                 }
                 .Failed(e) => more.push(Msg.Export(ExportMsg.Failed(e)))

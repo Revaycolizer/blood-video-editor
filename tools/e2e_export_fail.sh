@@ -35,4 +35,4 @@ win_click "$CANCEL_X" "$CANCEL_Y"; sleep 1.5; win_shot "$SH/t46-cancel-after.png
 echo "after cancel: files=[$(left "$F/can")] children of app=[$(pgrep -P "$WIN_PID" | tr '\n' ' ')] export_ms lines=$(grep -c '^export_ms=' "$ERR")"
 [ -z "$(left "$F/can")" ] && [ -z "$(pgrep -P "$WIN_PID")" ] && [ "$(grep -c '^export_ms=' "$ERR")" = 0 ]; ok $? "cancel: no output, no .part, child gone"
 win_close; [ "$S3" = "$(sha "$F/can/huge.mp4")" ]; ok $? "source hash unchanged (cancel)"; echo "sha256 $S3 -> $(sha "$F/can/huge.mp4")"
-rm -rf "$F"; echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]  failures=$FAILS"; exit "$FAILS"
+rm -rf "$F"; echo "left: [$(pgrep -x bve)]  failures=$FAILS"; exit "$FAILS"

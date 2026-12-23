@@ -37,4 +37,4 @@ drive_export "$F/a/huge.mp4" 2000 800000 900000 "$ERR" || { win_close; exit 1; }
 sleep 2; echo "own ffmpeg children: $(pgrep -c -P "$WIN_PID" -x ffmpeg)"; pkill -P "$WIN_PID" -x ffmpeg
 sleep 3; win_shot "$SH/f4-failed-mid.png"; sz "$SH/f4-failed-mid.png"; win_close
 rm -rf "$F"
-echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"
+echo "left: [$(pgrep -x bve)]"

@@ -24,9 +24,15 @@ drive_export() {
   win_move 72 "$y"; sleep 0.3; win_move 68 "$y"; sleep 0.3
   [ "$in" -gt 0 ] && { win_drag 68 "$y" "$xi" "$y" 10; sleep 0.8; }
   [ "$out" -lt "$dur" ] && { win_move 1104 "$y"; sleep 0.3; win_drag 1104 "$y" $((xo - 4)) "$y" 10; sleep 1.0; }
-  win_click "$EXPORT_X" "$EXPORT_Y"
+  win_click "$EXPORT_X" "$EXPORT_Y"; T_CLICK=$WIN_T_CLICK   # the external clock starts at the click itself
 }
 
+# wait_file FILE T0_NS: ms from T0 (date +%s%N) until FILE exists (poll 5 ms, 30 s cap); empty on timeout. The external clock.
+wait_file() {
+  local i; for i in $(seq 1 6000); do
+    [ -f "$1" ] && { echo $(( ($(date +%s%N) - $2) / 1000000 )); return 0; }; sleep 0.005
+  done; return 1
+}
 # dur_ms FILE: ffprobe duration in ms
 dur_ms() { ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" | awk '{printf "%d", $1 * 1000 + 0.5}'; }
 
@@ -40,18 +46,18 @@ m4_selftest() {
 }
 
 m4_case() { # NAME CLIP IN OUT RUNS: one block of runs on a copy of the clip in $W
-  local name=$1 clip=$2 in=$3 out=$4 n=$5 i ms mode d err="$TMPDIR/m4_err.txt" src="$W/$2" o="$W/${2%.mp4}-trim.mp4" times="" sum
+  local name=$1 clip=$2 in=$3 out=$4 n=$5 i ms mode d ext exts="" err="$TMPDIR/m4_err.txt" src="$W/$2" o="$W/${2%.mp4}-trim.mp4" times="" sum
   sum=$(sha256sum "$src" | cut -d' ' -f1)
   for i in $(seq 1 "$n"); do
     rm -f "$W"/*-trim*.mp4 "$W"/*.part
     drive_export "$src" "$in" "$out" 3000 "$err" || { win_close; echo "run $i drive failed"; continue; }
-    v=$(wait_for "$err" export_ms 30); win_close
+    ext=$(wait_file "$o" "$T_CLICK"); v=$(wait_for "$err" export_ms 30); win_close
     ms=${v%% *}; mode=${v#* }; d=$(dur_ms "$o" 2>/dev/null)
-    echo "$name run $i: export_ms=$ms $mode output=${d:-none} ms span=$((out - in)) ms"
+    echo "$name run $i: export_ms=$ms $mode ext_ms=${ext:-none} output=${d:-none} ms span=$((out - in)) ms"; [ -n "$ext" ] && exts="$exts$ext"$'\n'
     [ -n "$ms" ] && times="$times$ms"$'\n'; rm -f "$o"
   done
   [ "$sum" = "$(sha256sum "$src" | cut -d' ' -f1)" ] && echo "$name source hash unchanged" || echo "$name SOURCE CHANGED"
-  printf '%s' "$times" | stats "M4 $name export_ms" ms
+  printf '%s' "$times" | stats "M4 $name export_ms" ms; printf '%s' "$exts" | stats "M4 $name ext click-to-file ms" ms
 }
 
 if [ "${BASH_SOURCE[0]}" = "$0" ]; then
@@ -60,5 +66,5 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   mkdir -p "$W"; cp "$TMPDIR/g15.mp4" "$TMPDIR/t.mp4" "$W/"
   m4_case copy g15.mp4 1000 2000 "$N"
   m4_case reencode t.mp4 500 2500 "$N"
-  echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"
+  echo "left: [$(pgrep -x bve | tr '\n' ' ')]"
 fi

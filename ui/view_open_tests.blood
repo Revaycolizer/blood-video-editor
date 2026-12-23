@@ -11,7 +11,7 @@ fn count_h(v: ui.View<Msg>, h: f32) -> u64 {
 
 test "ui_probing_reserves_trim_panel_with_skeleton" {
     let p = AppState.new()
-    p.open = OpenState { phase: .Probing, clip: .None }
+    p.open = OpenState { phase: .Probing, clip: .None, err: "" }
     let probing = drawn(p)
     // the timeline panel, the 600x338 preview well and ten skeleton tiles are there before any clip is known
     assert tiles(probing, 114.0, 64.0) == 10 && probing.decl.images.len() == 0

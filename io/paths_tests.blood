@@ -15,3 +15,7 @@ test "cache_dir_uses_given_base" {
         assert default_cache_base() == "/h/.cache"
     }
 }
+
+test "executables_come_from_one_place" {
+    assert xdg_open_path() == "/usr/bin/xdg-open" && zenity_path() == "/usr/bin/zenity"
+}

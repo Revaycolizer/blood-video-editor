@@ -18,7 +18,7 @@ n=0; for i in $(seq 1 120); do
 done
 sleep 3; win_shot "$SH/t62b-$TAG-open-settled.png"
 echo "== F8: click the strip mid-range, shoot after 2 s"
-win_click 560 548; sleep 2; win_shot "$SH/t62b-$TAG-playhead.png"
+win_click 560 580; sleep 2; win_shot "$SH/t62b-$TAG-playhead.png"
 # the playhead is a 2 px #f4f7fb line (1 px dark edges): count near-white pixels in a 6 px wide band over the strip (fuzz 1%: the thumbnails' #fff does not match)
 f="$SH/t62b-$TAG-playhead.png"
 for x in 556 560 700; do echo "playhead col x=$x: $(convert "$f" -crop 6x60+$((x - 3))+520 -fuzz 1% -fill gray50 -opaque white -fill '#ffffff' -opaque '#f4f7fb' -fill black +opaque '#ffffff' -format '%[fx:round(mean*w*h)]' info: 2>/dev/null) light px"; done

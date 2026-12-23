@@ -29,9 +29,9 @@ echo "== f1 empty window with Open"; win_start env BVE_X=1 "$BIN" || exit 1; sle
 echo "== f2 clip opened: info + strip"; open; wait_for strip_ms 20 || { echo "no strip_ms"; rc=1; }; sleep 1; shot "$SH/final-f2.png"; win_close
 
 echo "== f3 trim drag, f4 export done"; open; wait_for strip_ms 20 || { echo "no strip_ms"; rc=1; }
-Y=$((WIN_H - 132)); win_move 40 "$Y"; sleep 0.3; win_move 36 "$Y"; sleep 0.3
-win_drag 36 "$Y" 436 "$Y" 40 & dp=$!; sleep 1.1; shot "$SH/final-f3.png"; wait "$dp"; sleep 0.8
-win_move 1084 "$Y"; sleep 0.3; win_drag 1084 "$Y" 800 "$Y" 10; sleep 1; win_click 1024 622
+Y=564; win_move 72 "$Y"; sleep 0.3; win_move 68 "$Y"; sleep 0.3
+win_drag 68 "$Y" 468 "$Y" 40 & dp=$!; sleep 1.1; shot "$SH/final-f3.png"; wait "$dp"; sleep 0.8
+win_move 1104 "$Y"; sleep 0.3; win_drag 1104 "$Y" 800 "$Y" 10; sleep 1; win_click 1054 20
 wait_for export_ms 30 || { echo "no export_ms"; rc=1; }; sleep 1; shot "$SH/final-f4.png"; win_close
 ls "$F" | tr '\n' ' '; echo; rm -rf "$F"; check || rc=1
-echo "left: [$(pgrep -f '[s]cratch/tmp/bve')] rc=$rc"; exit $rc
+echo "left: [$(pgrep -x bve)] rc=$rc"; exit $rc

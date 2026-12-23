@@ -36,9 +36,7 @@ fn still_image(c: Clip, still: ui.ImageId, mut v: ui.View<Msg>) {
 fn well_body(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
     match s.open.phase.clone() {
         .NoClip => empty_body("", mut v)
-        .Failed(why) => {
-            if s.open.clip.is_some() { view_status(why, mut v) } else { empty_body(why, mut v) }
-        }
+        .Failed(why) => empty_body(why, mut v)
         .Probing => centred(mut v, "wait_at", |mut v| { reading(mut v) })
         .Ready => {
             if s.trim.preview_failed {

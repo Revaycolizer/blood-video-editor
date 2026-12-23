@@ -47,7 +47,7 @@ fn details_body(s: AppState, strip: ui.ImageId, still: ui.ImageId, mut v: ui.Vie
     v.col("details_in", box) { mut v =>
         thumb_card(s.clone(), strip, still, mut v)
         match s.open.clip.clone() {
-            .Some(c) => user_label(mut v, file_base(c.path.clone()), name)
+            .Some(c) => user_name(mut v, file_base(c.path.clone()), 210, name)
             .None => v.label_styled(if s.open.phase == Phase.Probing { "Reading clip" } else { "No clip" }, name)
         }
         v.col("rows", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug }) { mut v => info_rows(s, mut v) }

@@ -15,3 +15,9 @@ pub fn file_base(path: str) -> str {
     }
     path.clone()
 }
+
+/// A clip name: control characters dropped, then cut by estimated width to `max_px` (the extension stays), so it
+/// never pushes Open and Export out of the header or runs past the Details card.
+pub fn user_name(mut v: ui.View<Msg>, s: str, max_px: u64, style: ui.StyleId) {
+    v.label_styled(fit_name(sanitize_text(s, 400), max_px), style)
+}
