@@ -32,7 +32,8 @@ pub fn export_blocks(s: ExportState, m: Msg) -> bool {
         .Trim(TrimMsg.DragMove(_)) => true
         .Trim(TrimMsg.DragEnd) => true
         .Trim(TrimMsg.Nudge { which: _, delta_ms: _ }) => true
-        .Fluid(_) => true
+        .Fluid(FluidMsg.Toggle) => true
+        .Fluid(FluidMsg.Input) => true
         _ => false
     }
 }

@@ -2,7 +2,7 @@ namespace blood_video_editor
 
 /// What the loop must do after a step. Data only: the loop runs them (dialog, ffprobe, status line).
 @derive(Eq)
-pub enum Effect { PickFile, Probe(str), ShowError(str) }
+pub enum Effect { PickFile, Probe(str), ShowError(str), ArmIdleCheck(u64) }
 
 @derive(Eq)
 pub enum Phase { NoClip, Probing, Ready, Failed(str) }

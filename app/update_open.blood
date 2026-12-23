@@ -16,6 +16,7 @@ pub fn run_effect(mut a: App, e: Effect, mut more: Vec<Msg>) needs { Dialog, Pro
             }
         }
         .ShowError(_) => {}
+        .ArmIdleCheck(_) => {}
     }
 }
 
