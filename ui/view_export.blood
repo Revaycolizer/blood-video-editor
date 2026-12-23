@@ -40,7 +40,7 @@ fn running_block(s: AppState, r: ExportRun, mut v: ui.View<Msg>) {
         v.space()
         v.label_styled("${r.pct}%", pct)
     }
-    export_bar(r.pct, c_accent(), false, mut v)
+    export_bar(r.pct, c_accent(), mut v)
     v.label_styled("Rendering ${secs1(span * r.pct / 100)} s of ${secs1(span)} s", note)
     if r.label.len() > 0 { lines_of("md", r.label.clone(), LINE11, 2, note, mut v) }
     ringed(mut v, "cancel_w", ring_is(s.clone(), Ring.Action), BAR_W, BTN_H, R6, |mut v| {
@@ -48,17 +48,14 @@ fn running_block(s: AppState, r: ExportRun, mut v: ui.View<Msg>) {
     })
 }
 
-/// "Export failed: <reason>": the model's text already starts with "export failed: " for ffmpeg errors.
-fn failed_line(why: str) -> str {
-    let rest = if why.starts_with("export failed: ") { why[15..why.len()].clone() } else { why.clone() }
-    "Export failed: ${rest}"
-}
+/// "Export failed: <reason>": the reason without the "ffmpeg exit N:" code when ffmpeg said why (`export_reason`).
+fn failed_line(why: str) -> str { "Export failed: ${export_reason(why)}" }
 
 fn done_block(path: str, note: str, mut v: ui.View<Msg>) {
     let good = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_ok())
     let mono = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_text())
     let quiet = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
-    export_bar(100, c_ok(), false, mut v)
+    export_bar(100, c_ok(), mut v)
     v.label_styled("Saved to", good)
     user_label(mut v, short_path(path.clone(), 30), mono)
     if note != "" { lines_of("dn", note, LINE11, 3, quiet, mut v) }
@@ -68,7 +65,7 @@ fn done_block(path: str, note: str, mut v: ui.View<Msg>) {
 fn failed_block(s: AppState, why: str, pct: u64, mut v: ui.View<Msg>) {
     let glyph = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_danger())
     let bad = text_style(mut v, T13, ui.FACE_MEDIUM, c_danger())
-    export_bar(pct, c_danger(), true, mut v)
+    export_bar(pct, c_danger(), mut v)
     v.row("fail_msg", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S8 }) { mut v =>
         v.label_styled("!", glyph)
         lines_of("fl", failed_line(why), LINE13 - 2, 4, bad, mut v)

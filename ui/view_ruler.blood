@@ -16,37 +16,64 @@ fn ticks_paint(mut c: ui.canvas.Ctx, ticks: Vec<Tick>, dur: u64) {
     for t in ticks { tick_paint(mut c, x_of(t.ms, dur).to_u64().to_f32(), t.kind) }
 }
 
-/// A label cell per major tick: 4 px right of the tick, mm:ss 11 px mono. Labels that would run off the track go.
-fn labels(dur: u64, step: u64, mut v: ui.View<Msg>) {
-    let tx = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_quiet())
-    let cell = step.to_f32() / dur.to_f32() * TRACK_W
-    v.row("ruler_lb", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(RULER_H) }) { mut v =>
-        let i: u64 = 0
-        while i * step <= dur && x_of(i * step, dur) + 40.0 <= TRACK_W {
-            v.col("rl_${i}", ui.Box { w: ui.Sizing.fixed(cell), h: ui.Sizing.fixed(RULER_H), pad: ui.Insets { left: 4.0, top: 2.0 } }) { mut v =>
-                v.label_styled(fmt_ruler(i * step), tx)
-            }
-            i = i + 1
-        }
+/// The label ink while the playhead is on it: quiet at 40 % alpha.
+fn c_label_dim() -> ui.Color { ui.Color.from_rgb(0x9a9fa6u32, 0.4) }
+
+/// The duration's own label, right-aligned at the last tick (the cell is 38 px, the text 4 px in).
+fn end_cell(dur: u64, ph: f32, tx: ui.StyleId, dim: ui.StyleId, mut v: ui.View<Msg>) {
+    if !end_label(dur, label_step_ms(dur, TRACK_W.to_u64()), TRACK_W.to_u64()) { return }
+    let ex = TRACK_W - 38.0
+    let ink = if label_faded(ex, ph) { dim } else { tx }
+    v.col("rl_end", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(RULER_H), pad: ui.Insets { left: ex + 4.0, top: 2.0 } }) { mut v =>
+        v.label_styled(fmt_ruler(dur), ink)
     }
 }
 
-fn ruler_body(dur: u64, mut v: ui.View<Msg>) {
+/// A label cell per major tick: 4 px right of the tick, mm:ss 11 px mono, at 40 % alpha under the playhead `ph`
+/// (track x). Labels that would run off the track go; the duration gets the end label.
+fn labels(dur: u64, step: u64, ph: f32, mut v: ui.View<Msg>) {
+    let tx = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_quiet())
+    let dim = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_label_dim())
+    let cell = step.to_f32() / dur.to_f32() * TRACK_W
+    let n = label_count(dur, step, TRACK_W.to_u64())
+    v.row("ruler_lb", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(RULER_H) }) { mut v =>
+        for i in 0..n {
+            let ink = if label_faded(x_of(i * step, dur), ph) { dim } else { tx }
+            v.col("rl_${i}", ui.Box { w: ui.Sizing.fixed(cell), h: ui.Sizing.fixed(RULER_H), pad: ui.Insets { left: 4.0, top: 2.0 } }) { mut v =>
+                v.label_styled(fmt_ruler(i * step), ink)
+            }
+        }
+    }
+    end_cell(dur, ph, tx, dim, mut v)
+}
+
+fn ruler_body(dur: u64, ph: f32, mut v: ui.View<Msg>) {
     let ground = v.style(ui.Style { bg: .Some(c_lane()) })
     let w = TRACK_W.to_u64()
     let ticks = ruler_ticks(dur, w)
     let step = label_step_ms(dur, w)
     v.stack("ruler_st", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(RULER_H), style: ground }) { mut v =>
         v.canvas("ruler_ticks", ui.Size { w: TRACK_W, h: RULER_H }, |mut c, _| { ticks_paint(mut c, ticks.clone(), dur) })
-        labels(dur, step, mut v)
+        labels(dur, step, ph, mut v)
     }
 }
 
-/// The ruler above the clip (24 px at the track's x): ticks every 0.5 s, 1 s and 2 s while they fit, labels mm:ss.
+/// An empty window shows a 20 s ruler; a probing one none (the duration is not known yet).
+const EMPTY_DUR_MS: u64 = 20_000
+
+fn ruler_dur(s: AppState) -> u64 {
+    if s.trim.trim.is_some() { return s.trim.dur }
+    if s.open.clip.is_none() && s.open.phase != Phase.Probing { return EMPTY_DUR_MS }
+    0
+}
+
+/// The ruler above the clip (24 px at the track's x): ticks every 0.5 s, 1 s and 2 s while they fit, labels mm:ss,
+/// the end label at the last tick. With no clip, an empty lane's ruler 00:00 to 00:20.
 pub fn view_ruler(s: AppState, mut v: ui.View<Msg>) {
-    if s.trim.trim.is_none() || s.trim.dur == 0 { return }
-    let dur = s.trim.dur
+    let dur = ruler_dur(s.clone())
+    if dur == 0 { return }
+    let ph = if s.trim.trim.is_some() { x_of(s.trim.scrub.want_ms, dur) } else { -1000.0 }
     v.col("ruler", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: TRACK_X, top: RULER_Y } }) { mut v =>
-        ruler_body(dur, mut v)
+        ruler_body(dur, ph, mut v)
     }
 }

@@ -62,10 +62,11 @@ test "ui_export_panel_done_and_failed" {
     assert f.contains("!") && f.contains("Export failed: ffmpeg exit 1") && f.contains("Retry") && f.contains("Dismiss")
     assert tiles(bad, BAR_W, BAR_H) == 1 && count_msgs(bad, 3) == 1
     assert count_msgs(bad, 1) == 2  // the header Export and Retry
-    // F10: the failed fill is danger ink and as wide as the progress reached; at 0 % the track border is danger
+    // the failed fill is danger ink and as wide as the progress reached (the track has no outline at 0 %)
     assert bar_fill_w(50) == 108.0 && bar_fill_w(0) == 0.0 && bar_fill_w(250) == BAR_W
-    assert bar_track_border(0, true) is .Some(_) && bar_track_border(30, true) is .None
-    assert bar_track_border(0, false) is .None && bar_track_border(100, false) is .None
+    // a stderr reason replaces the raw "ffmpeg exit N:" prefix
+    let ro = all_text(drawn(with_export(ExportState.Failed("export failed: ffmpeg exit 243: Error opening output files: Permission denied", 0))))
+    assert ro.contains("Export failed:") && ro.contains("Permission") && ro.contains("denied") && !ro.contains("ffmpeg exit") && !ro.contains("243")
 }
 
 test "ui_export_panel_without_clip" {

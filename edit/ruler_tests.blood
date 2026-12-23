@@ -45,3 +45,13 @@ test "ruler_property_ticks_sane" {
         ok && label_step_ms(dur, w) * w >= 64 * dur
     }
 }
+
+test "ruler_end_label_and_fade" {
+    // 12 s on 1040 px: labels 00:00 to 00:10 and the end label (174 px past the 10 s label); 20 s: ten labels, end 00:20
+    assert label_count(12_000, 2000, 1040) == 6 && end_label(12_000, 2000, 1040)
+    assert label_count(20_000, 2000, 1040) == 10 && end_label(20_000, 2000, 1040)
+    // the end label needs 76 px after the last label: 11 s leaves 95 px, 2.08 s leaves 40 px, no duration none
+    assert end_label(11_000, 2000, 1040) && !end_label(2_080, 2000, 1040) && !end_label(0, 2000, 1040)
+    // a label fades while the playhead is on it (a 36 px window from its tick), not before or after
+    assert label_faded(100.0, 100.0) && label_faded(100.0, 130.0) && !label_faded(100.0, 60.0) && !label_faded(100.0, 140.0)
+}

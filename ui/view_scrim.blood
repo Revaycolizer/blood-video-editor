@@ -1,7 +1,10 @@
 namespace blood_video_editor
 
-/// Scrim over the frames outside In and Out (mockup): rgba(8,11,15,.68).
-pub fn scrim_ink() -> ui.Color { ui.Color.from_rgb(0x080b0fu32, 0.68) }
+/// Scrim over the frames outside In and Out: the mockup's rgba(8,11,15,.68), which leaves 32 % of the frame. The canvas blends
+/// in linear light, where alpha .68 left 59 % (measured, f1 shots); alpha 1 - (1 - .68)^2.2 = .92 gives the mockup's 32 %.
+pub const SCRIM_A: f32 = 0.92
+
+pub fn scrim_ink() -> ui.Color { ui.Color.from_rgb(0x080b0fu32, SCRIM_A) }
 
 /// The selection accent at alpha `a` (0.55 while an export runs).
 pub fn accent_a(a: f32) -> ui.Color { ui.Color.from_rgb(0xe8605bu32, a) }

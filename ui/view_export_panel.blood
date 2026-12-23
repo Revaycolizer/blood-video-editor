@@ -32,7 +32,7 @@ fn rule(mut v: ui.View<Msg>) {
 
 fn export_body(s: AppState, mut v: ui.View<Msg>) {
     let (name, dir) = match s.open.clip.clone() {
-        .Some(c) => (file_base(out_candidate(c.path.clone(), 1)), short_path(dir_of(c.path.clone()), 28))
+        .Some(c) => (file_base(out_candidate(c.path.clone(), 1)), mid_path(dir_of(c.path.clone()), 28))
         .None => ("-", "-")
     }
     v.col("export_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, pad: ui.Insets.all(S12) }) { mut v =>

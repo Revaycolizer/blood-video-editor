@@ -27,4 +27,7 @@ test "text_fit_wraps_and_shortens" {
     assert h.len() == 3 && h[0] == "abcdef" && h[2] == "mnop"
     assert wrap_lines("", 10, 2).len() == 0
     assert short_path("/v/a.mp4", 20) == "/v/a.mp4" && short_path("/m/u/Videos/clip-trim.mp4", 16) == "...clip-trim.mp4"
+    // middle ellipsis: the first folder, "...", the trailing folders
+    let m = mid_path("/m/u/projects/x/scratch/tmp/critw/a", 24)
+    assert m == "/m/.../tmp/critw/a" && mid_path("/v/a", 24) == "/v/a" && mid_path("/m/abcdefghijklmnopqrstuvwxyz", 12).len() <= 12
 }

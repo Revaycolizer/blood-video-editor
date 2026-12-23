@@ -21,3 +21,9 @@ test "errors_text_covers_every_variant" {
 test "errors_text_names_zenity" {
     assert user_text(.ZenityMissing) == "file dialog needs zenity: install it"
 }
+
+test "errors_export_reason_drops_the_exit_prefix" {
+    assert export_reason("export failed: ffmpeg exit 243: Error opening output files: Permission denied") == "Error opening output files: Permission denied"
+    assert export_reason("export failed: ffmpeg exit 1") == "ffmpeg exit 1" && export_reason("ffmpeg exit 7: x") == "x"
+    assert export_reason("disk full") == "disk full" && export_reason("ffmpeg exit 5:x") == "ffmpeg exit 5:x"
+}

@@ -32,8 +32,8 @@ test "ui_handles_draw" {
     let v = drawn(trimmed())
     // two handle visuals 10x72 (mockup); their hit nodes are 28 wide and as high
     assert tiles(v, 10.0, 72.0) == 2 && tiles(v, 28.0, 72.0) >= 2 && HIT_W >= 28.0
-    // scrim rgba(8,11,15,.68) and the 2 px accent lines are canvas triangles; the playhead is a 3 px line
-    assert scrim_ink().a == 0.68 && v.decl.tris.len() >= 9
+    // scrim (mockup .68, .92 in linear light) and the 2 px accent lines are canvas triangles; the playhead is a 3 px line
+    assert scrim_ink().a == 0.92 && v.decl.tris.len() >= 9
     assert tiles(v, 3.0, 102.0) == 1
     // keyboard: left/right, shift left/right, home/end on In, Out and the strip, I and O, Tab, Shift+Tab
     assert v.decl.keys.len() == 22

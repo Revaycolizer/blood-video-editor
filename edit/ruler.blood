@@ -35,3 +35,23 @@ pub fn fmt_ruler(ms: u64) -> str {
     let s = ms / 1000
     if s >= 3600 { "${s / 3600}:${pad((s / 60) % 60, 2)}:${pad(s % 60, 2)}" } else { "${pad(s / 60, 2)}:${pad(s % 60, 2)}" }
 }
+
+/// Least pixels from the last regular label's tick to the end, for an end label (a label is about 34 px wide).
+const END_GAP_PX: u64 = 76
+
+/// How many regular labels (0, step, 2 step ...) fit on `w` px: a label's cell needs 40 px.
+pub fn label_count(dur_ms: u64, step: u64, w: u64) -> u64 {
+    if dur_ms == 0 { return 0 }
+    let n: u64 = 0
+    while n * step <= dur_ms && n * step * w / dur_ms + 40 <= w { n = n + 1 }
+    n
+}
+
+/// The duration gets its own right-aligned label at the last tick when the last regular label is 76 px or more short of it.
+pub fn end_label(dur_ms: u64, step: u64, w: u64) -> bool {
+    let n = label_count(dur_ms, step, w)
+    n > 0 && (n - 1) * step < dur_ms && w - (n - 1) * step * w / dur_ms >= END_GAP_PX
+}
+
+/// A label whose tick is at `lx` fades while the playhead at `ph` is within 36 px right of the tick (on its text).
+pub fn label_faded(lx: f32, ph: f32) -> bool { ph >= lx - 2.0 && ph <= lx + 36.0 }

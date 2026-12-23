@@ -36,3 +36,13 @@ pub fn user_text(e: AppError) -> str {
         .Cancelled => "export cancelled"
     }
 }
+
+/// The reason shown after "Export failed: ": the model's text without its "export failed: " lead and, when ffmpeg
+/// gave a stderr line, without the "ffmpeg exit N: " code (the code stays when there is no line).
+pub fn export_reason(why: str) -> str {
+    let rest = if why.starts_with("export failed: ") { why[15..why.len()].clone() } else { why.clone() }
+    if !rest.starts_with("ffmpeg exit ") { return rest }
+    let i: u64 = 12
+    while i < rest.len() && rest.byte(i) >= 48u8 && rest.byte(i) <= 57u8 { i = i + 1 }
+    if i + 2 < rest.len() && rest.byte(i) == 58u8 && rest.byte(i + 1) == 32u8 { rest[i + 2..rest.len()].clone() } else { rest }
+}

@@ -42,3 +42,16 @@ pub fn short_path(p: str, max: u64) -> str {
     while start < p.len() && p.byte(start) >= 128u8 && p.byte(start) < 192u8 { start = start + 1 }
     "...${p[start..p.len()]}"
 }
+
+/// A path that fits `max` bytes with its middle gone: the first folder, `/...`, the trailing folders
+/// (`/m/.../tmp/critw/a`). No folder boundary to cut at: the tail behind `...` (`short_path`).
+pub fn mid_path(p: str, max: u64) -> str {
+    if p.len() <= max { return p.clone() }
+    let i: u64 = 1
+    while i < p.len() && p.byte(i) != 47u8 { i = i + 1 }
+    if i + 5 > max { return short_path(p, max) }
+    let start = p.len() - (max - i - 4)
+    while start < p.len() && p.byte(start) != 47u8 { start = start + 1 }
+    if start >= p.len() { return short_path(p, max) }
+    "${p[0..i]}/...${p[start..p.len()]}"
+}

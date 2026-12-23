@@ -24,9 +24,12 @@ pub const GAP_PX: f32 = 28.0
 pub fn x_of(ms: u64, dur: u64) -> f32 { ms_to_ratio(ms, dur).to_f32() * TRACK_W }
 
 /// The In handle sits just left of the In edge, the Out handle just right of the Out edge (zone x of its left side);
-/// the Out handle is kept 2 px inside the panel at the full range.
-pub fn in_vis_x(xi: f32) -> f32 { TRACK_X + xi - HANDLE_W }
+/// both stay inside the clip at the range ends (the hit node still sits on the edge).
+pub fn in_vis_x(xi: f32) -> f32 {
+    let x = TRACK_X + xi - HANDLE_W
+    if x < TRACK_X { TRACK_X } else { x }
+}
 pub fn out_vis_x(xo: f32) -> f32 {
     let x = TRACK_X + xo
-    if x > ZONE_W - 2.0 - HANDLE_W { ZONE_W - 2.0 - HANDLE_W } else { x }
+    if x > TRACK_X + TRACK_W - HANDLE_W { TRACK_X + TRACK_W - HANDLE_W } else { x }
 }
