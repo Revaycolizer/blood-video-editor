@@ -1,0 +1,97 @@
+namespace ui5
+
+pub enum Msg { Drag { ev: ui.DragEvent }, Tick }
+
+pub struct State { img: ui.ImageId, rgba: Vec<u8>, ticks: u64, drags: u64, last: str }
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let th = ui.Theme.dark()
+    v.col("root", ui.Box { gap: 8.0 }) { mut v =>
+        v.label("ticks: ${s.ticks} drags: ${s.drags} ${s.last}")
+        v.button("tick", "Start timer", Msg.Tick)
+        if !s.img.is_none() { v.image("frame", ui.Size { w: 320.0, h: 180.0 }, s.img) }
+        let st = v.style(ui.Style { bg: .Some(th.accent) })
+        v.rect("handle", ui.Box { w: .Fixed(120.0), h: .Fixed(40.0), style: st })
+        v.on_drag(|ev: ui.DragEvent| -> Option<Msg> { .Some(Msg.Drag { ev }) })
+        v.canvas("cv", ui.Size { w: 320.0, h: 30.0 }, |mut c, t| {
+            let a = ui.canvas.Pt.new(0.0, 0.0)
+            let b = ui.canvas.Pt.new(200.0, 0.0)
+            let d = ui.canvas.Pt.new(200.0, 30.0)
+            let e = ui.canvas.Pt.new(0.0, 30.0)
+            c.tri_solid(a, b, d, th.text, 0u32)
+            c.tri_solid(a, d, e, th.text, 0u32)
+        })
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Stdio } {
+    match move msg {
+        Msg.Tick => {
+            s.ticks = s.ticks + 1
+            if s.ticks < 10 { cmds.after(std.time.millis(500), Msg.Tick) }
+        },
+        Msg.Drag { ev } => {
+            s.drags = s.drags + 1
+            s.last = "dx=${ev.dx} dy=${ev.dy}"
+            let _ = try std.sys.Stdio.write_out("DRAG ${ev.kind} dx=${ev.dx} dy=${ev.dy} x=${ev.x}\n")
+        },
+    }
+}
+
+/// Copy of ui.app.run whose Draw arm uploads the RGBA frame through the slot's ui.Window.
+fn run(move state: State) -> u8 from {} needs { ui.WindowHost, std.sys.Stdio } {
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    let s = move state
+    let opened = false
+    let clean = true
+    defer { if !clean { r.abort_turn() } }
+    while !r.should_exit() {
+        clean = false
+        r.sh.clear()
+        r.sh.window(ui.app.MAIN, "Blood UI5", 360.0, 420.0)
+        r.reconcile_windows()
+        if !opened {
+            if !r.is_open(ui.app.MAIN) { clean = true; return 2u8 }
+            opened = true
+        }
+        let pump = r.begin_pre_shell()
+        loop {
+            match move pump {
+                .Done => {
+                    if r.is_post_route() { break }
+                    if r.check_quit_after_step() { clean = true; return 0u8 }
+                    let qp = r.maybe_queue_quit()
+                    if !(qp is .Done) { pump = move qp; continue }
+                    r.reconcile_wakes()
+                    r.begin_post_route()
+                    pump = r.poll_and_begin_route()
+                }
+                .Draw { slot } => {
+                    let leased = r.take_slot(slot)
+                    if move leased is .Some(lw) {
+                        defer r.restore_slot(slot, move lw)
+                        if s.img.is_none() { s.img = lw.sh.upload_image(s.rgba.view_of(), 320u64, 180u64) }
+                        draw(s, mut lw.session.scene.draft)
+                    }
+                    pump = r.after_draw()
+                }
+                .On { slot, msg } => {
+                    let sink = r.begin_on_any(slot)
+                    on(mut s, move msg, mut sink)
+                    pump = r.end_on_any(slot, move sink)
+                }
+                .ShellChange { .. } => { pump = .Done }
+            }
+        }
+        clean = true
+    }
+    0u8
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host } {
+        let rgba = try { std.sys.Fs.read("scratch/tmp/frame.rgba")? } catch { std.sys.IoError { .. } => [] }
+        run(State { img: ui.ImageId.none(), rgba, ticks: 0, drags: 0, last: "" })
+    }
+}

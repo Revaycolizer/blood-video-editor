@@ -1,0 +1,36 @@
+namespace proc
+
+/// First line of a string, "" when empty.
+pub fn first_line(s: str) -> str {
+    let ls = s.lines()
+    if ls.len() == 0 { "" } else { ls[0].clone() }
+}
+
+/// Argument list, not a shell string: argv[0] is the program.
+pub fn run_argv(argv: Vec<str>) -> std.sys.Output needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0].clone())
+    for k in 1..argv.len() { std.sys.arg(mut cmd, argv[k].clone()) }
+    try { std.sys.Process.run(cmd)? } catch { std.sys.Nonzero { output } => output, _ => ? }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Process, std.sys.Clock } fails { std.sys.IoError } {
+    // 4a: ffprobe -version, stdout into a str, first line
+    let out = run_argv(["/usr/bin/ffprobe", "-version"])?
+    std.sys.Stdio.write_out("FIRST_LINE: ")?
+    std.sys.Stdio.write_out(first_line(out.stdout))?
+    std.sys.Stdio.write_out("\n")?
+    // 4b: exit code of a failing run (nonexistent input)
+    let bad = run_argv(["/usr/bin/ffprobe", "-v", "error", "/nonexistent file with spaces.mp4"])?
+    std.sys.Stdio.write_out("BAD_EXIT: ${bad.status}\n")?
+    // 4c: incremental progress, real-time encode of 3 s (-re), argv list
+    let st = stream_argv([
+        "/usr/bin/ffmpeg", "-nostdin", "-v", "error", "-progress", "pipe:1", "-stats_period", "0.5", "-re",
+        "-f", "lavfi", "-i", "testsrc=size=320x180:rate=15", "-t", "3", "-f", "null", "-",
+    ])?
+    std.sys.Stdio.write_out("STREAM_EXIT: ${st}\n")?
+}
+
+test "takes the first line" {
+    assert first_line("a\nb") == "a"
+    assert first_line("") == ""
+}

@@ -1,0 +1,49 @@
+namespace proc
+
+/// Read child stdout in chunks as they arrive; print arrival time + out_time_ms lines.
+fn pump(mut child: std.sys.IoChild) -> u64 needs { std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let timer = std.time.Timer.start()
+    let buf = std.bytes.Bytes.new()
+    let chunks: u64 = 0
+    loop {
+        buf.clear()
+        let n = std.sys.IoChild.read_stdout_within(mut child, mut buf, 2000000000)?
+        if n == 0 {
+            let st = std.sys.IoChild.try_wait(mut child)?
+            if st.is_some() { break }
+            continue
+        }
+        chunks = chunks + 1
+        let text = buf.to_str() catch { _ => "" }
+        for line in text.lines() {
+            if line.starts_with("out_time_ms=") {
+                std.sys.Stdio.write_out("t=${timer.elapsed_ms()}ms chunk=${chunks} ${line}\n")?
+            }
+        }
+    }
+    chunks
+}
+
+/// Spawn argv (argument list) with stdout piped; stream it; return exit status.
+pub fn stream_argv(argv: Vec<str>) -> std.sys.Exit needs { std.sys.Process, std.sys.Stdio, std.sys.Clock } fails { std.sys.IoError } {
+    let cmd = std.sys.command(argv[0].clone())
+    for k in 1..argv.len() { std.sys.arg(mut cmd, argv[k].clone()) }
+    let opts = std.sys.SpawnOptions {
+        stdin: std.sys.StdinMode.Null,
+        stdout: std.sys.Stream.Capture,
+        stderr: std.sys.Stream.Null,
+        own_group: false,
+        reset_sigpipe: false,
+    }
+    let child = std.sys.spawn_io(cmd, opts)?
+    let r = try pump(mut child)
+    let ex = if r.is_err() {
+        std.sys.IoChild.abort(move child)
+        std.sys.Exit.Unknown
+    } else {
+        std.sys.IoChild.wait(move child)?
+    }
+    let chunks = r?
+    std.sys.Stdio.write_out("chunks=${chunks}\n")?
+    ex
+}

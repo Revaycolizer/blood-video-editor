@@ -1,0 +1,38 @@
+namespace uispike
+
+pub enum Msg { OpenFile, Tick }
+
+pub struct State { status: str, ticks: u64 }
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box { gap: 12.0 }) { mut v =>
+        v.label("Blood UI spike")
+        v.button("open", "Open file...", Msg.OpenFile)
+        v.button("tick", "Start timer", Msg.Tick)
+        v.label("dialog: ${s.status}")
+        v.label("ticks: ${s.ticks}")
+    }
+}
+
+fn open_dialog() -> str needs { ui.desktop.Host } {
+    let opts = ui.desktop.OpenFileOptions { title: .Some("Open clip"), allowed_extensions: ["mp4"] }
+    let r = try ui.desktop.open_files(opts)
+    match r {
+        .Ok(.Some(paths)) => "picked ${paths.len()}",
+        .Ok(.None) => "cancelled",
+        .Err(e) => "error: ${e}",
+    }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { ui.desktop.Host } {
+    match move msg {
+        Msg.OpenFile => { s.status = open_dialog() },
+        Msg.Tick => { s.ticks = s.ticks + 1; cmds.after(std.time.millis(500), Msg.Tick) },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, ui.desktop.Host.Live } {
+        ui.app.run("Blood UI spike", 480.0, 260.0, State { status: "none", ticks: 0 }, draw, on)
+    }
+}

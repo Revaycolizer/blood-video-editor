@@ -1,0 +1,5 @@
+Package {
+    name: "proc"
+    version: "0.1.0"
+    entry: "proc.main"
+}

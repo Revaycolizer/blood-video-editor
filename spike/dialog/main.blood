@@ -1,0 +1,16 @@
+namespace dialog
+
+/// Native file dialog through zenity with an argument list (no shell).
+/// Returns the chosen path, or "" when the user cancels (zenity exits 1).
+pub fn pick_file(title: str, pattern: str) -> str needs { std.sys.Process } fails { std.sys.IoError } {
+    let cmd = std.sys.command("/usr/bin/zenity")
+    std.sys.arg(mut cmd, "--file-selection")
+    std.sys.arg(mut cmd, "--title=${title}")
+    std.sys.arg(mut cmd, "--file-filter=${pattern}")
+    try { std.sys.Process.run(cmd)?.stdout.trim() } catch { std.sys.Nonzero { output } => "", _ => ? }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Process } fails { std.sys.IoError } {
+    let p = pick_file("Open clip", "Video | *.mp4")?
+    std.sys.Stdio.write_out("PICKED: [${p}]\n")?
+}

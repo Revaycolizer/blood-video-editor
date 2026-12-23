@@ -1,0 +1,5 @@
+Package {
+    name: "dialog"
+    version: "0.1.0"
+    entry: "dialog.main"
+}
