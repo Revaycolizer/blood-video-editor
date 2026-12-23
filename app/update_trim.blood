@@ -38,13 +38,13 @@ pub fn trim_effects(mut a: App) needs { Proc, Store } {
     }
 }
 
-/// A probed clip opens the trim model (full range, playhead 0). No frame is fetched here: the first still
-/// comes with the first scrub or key. Fetching frame 0 at open would add an ffmpeg exec to every open, which
-/// the strip card's tests and M2 count (a cache hit starts none).
+/// A probed clip opens the trim model (full range, playhead 0) and asks for frame 0 (critique F4): one extra ffmpeg
+/// exec per open, so the stage shows a still. The strip's own rule is unchanged (a cache hit starts no strip job).
 pub fn trim_open(mut a: App, c: Clip, mut more: Vec<Msg>) needs { Proc, Store } {
     drop_run(mut a)
     a.lp.still.stale = true
     more.push(Msg.Trim(TrimMsg.Clip(c.clone())))
+    more.push(Msg.Trim(TrimMsg.First))
 }
 
 /// Drag input times, for scrub_ms (drag to pixels).

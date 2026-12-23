@@ -30,6 +30,9 @@ pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from
     while !done && !r.should_exit() {
         clean = false
         r.sh.clear()
+        // F7: the layout is fixed at the opening size (STRIP_W is sized for 1120). Blood 0.0.19 `ui.app` has a minimum
+        // size only (no maximum, no resizable flag), and `window_with(.., min: 1120x680)` was measured to leave the
+        // strip and handles deaf to the pointer on X11, so the plain `window` is kept and a bigger window shows margin.
         r.sh.window(ui.app.MAIN, title, w, h)
         r.reconcile_windows()
         if !opened {

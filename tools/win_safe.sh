@@ -53,6 +53,7 @@ win_drag() { # x0 y0 x1 y1 steps
   DISPLAY="$WIN_DISPLAY" xdotool mouseup 1
 }
 win_key() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" xdotool key --window "$WIN_ID" "$1"; }
+win_resize() { [ -n "$WIN_ID" ] && [ "$1" -ge 100 ] && [ "$2" -ge 100 ] && DISPLAY="$WIN_DISPLAY" xdotool windowsize "$WIN_ID" "$1" "$2" && sleep 2 && win_geom; }  # own window only
 win_shot() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" import -window "$WIN_ID" "$1"; }
 win_name_of_pid() { local id; id=$(DISPLAY="$WIN_DISPLAY" xdotool search --pid "$1" 2>/dev/null | head -1); [ -n "$id" ] && DISPLAY="$WIN_DISPLAY" xdotool getwindowname "$id"; }
 win_wm_close() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" wmctrl -ic "$WIN_ID"; }

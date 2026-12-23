@@ -41,6 +41,12 @@ pub fn step_trim(move s: TrimState, move m: TrimMsg, now_ms: u64) -> (TrimState,
             let frame_ms = if fps == 0 { 33 } else { 1000 * c.fps_den.to_u64() / fps }
             s = TrimState { trim: .Some(Trim.full(c.clone())), dur: c.duration_ms, scrub: Scrub.new(frame_ms), ..TrimState.new() }
         }
+        .First => if s.trim.is_some() { s.fire = s.scrub.tick(now_ms) }
+        .HeadStart(ratio) => if s.trim.clone() is .Some(t) {
+            s.drag = .Some(Drag { which: Which.Head, before: t })
+            s.scrub.begin(s.scrub.want_ms)
+            let _ = put(mut s, Which.Head, x_to_ms(ratio, s.dur))
+        }
         .DragStart(w) => if s.trim.clone() is .Some(t) {
             s.drag = .Some(Drag { which: w.clone(), before: t })
             s.scrub.begin(handle_ms(s.clone(), w))

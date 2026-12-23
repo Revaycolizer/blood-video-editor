@@ -6,6 +6,8 @@ pub enum Which { In, Out, Head }
 
 pub enum TrimMsg {
     Clip(Clip),
+    First,
+    HeadStart(f64),
     DragStart(Which),
     DragMove(f64),
     DragEnd,

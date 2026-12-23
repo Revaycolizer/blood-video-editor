@@ -33,10 +33,15 @@ fn open_button(s: AppState, mut v: ui.View<Msg>) {
 pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
     let title = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
     let quiet = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+    let mono = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_quiet())
     v.row("header", ui.Box { h: ui.Sizing.fixed(48.0), gap: S12, align: ui.Align.Center }) { mut v =>
         v.label_styled("Blood Cut", title)
         match s.open.clip.clone() {
-            .Some(c) => user_label(mut v, file_base(c.path), quiet)
+            .Some(c) => {
+                user_label(mut v, file_base(c.path.clone()), quiet)
+                // the stage shows the still, so the clip facts live here (critique F4)
+                v.label_styled(clip_line(c), mono)
+            }
             .None => {}
         }
         v.space()

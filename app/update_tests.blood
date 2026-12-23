@@ -28,7 +28,7 @@ test "update_open_picks_then_probes" {
             n = n + 1
         }
         assert a.st.open.phase == Phase.Ready && a.lp.dialog.is_none()
-        assert Table.spawn_count(a.lp.table) == 3  // dialog, ffprobe, and the strip's one ffmpeg
+        assert Table.spawn_count(a.lp.table) == 4  // dialog, ffprobe, the strip's one ffmpeg and the frame-0 ffmpeg (F4)
         let good = match a.st.open.clip.clone() {
             .Some(c) => c.path == "/a.mp4" && c.size == 3 && c.duration_ms == 3000 && c.width == 320
             .None => false

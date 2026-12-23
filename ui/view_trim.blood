@@ -28,9 +28,20 @@ fn trim_body(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
     }
 }
 
-/// The trim panel (section 5.3, 168 high) once the model holds a clip; before that the strip alone.
+/// While the clip is being read (or the model has no clip yet) the panel is drawn at its final size with the strip's
+/// skeleton in the strip's place (critique F3, section 7 Loading), so the stage above it never moves. The box mirrors
+/// the zone's (panel pad 2 and 16, zone strip 4 px in and 7 px down) so the skeleton sits where the strip lands.
+fn trim_wait(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: 2.0 + OVER, right: 2.0 + OVER, top: S16 + 7.0 } }
+    v.col("trim_wait", box) { mut v => view_strip(s, img, mut v) }
+}
+
+/// The trim panel (section 5.3, 168 high), always at the same place and size from the probe on. With no clip and no
+/// probe running (empty state, failed open) `view_empty` already drew the disabled panel, so nothing is added here.
 pub fn view_trim(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
-    if s.trim.trim.is_none() { view_strip(s, img, mut v) } else {
+    if s.trim.trim.is_some() {
         panel(mut v, "trim", ui.Sizing.Fill, ui.Sizing.fixed(168.0), |mut v| { trim_body(s, img, mut v) })
+    } else if s.open.clip.is_some() || s.open.phase == Phase.Probing {
+        panel(mut v, "trim", ui.Sizing.Fill, ui.Sizing.fixed(168.0), |mut v| { trim_wait(s, img, mut v) })
     }
 }

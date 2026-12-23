@@ -38,8 +38,8 @@ test "update_probed_starts_strip" {
         Table.script(mut a.lp.table, [], 0)
         let c0 = ui.Cmds.new<Msg>()
         on(mut a, Msg.Open(OpenMsg.Picked("/a.mp4")), mut c0)
-        // the probe ran, then ONE ffmpeg child started; the strip is Loading and a timer is armed
-        assert Table.spawn_count(a.lp.table) == 2 && a.lp.job.is_some() && a.lp.tick_armed
+        // the probe ran, then the strip's ONE ffmpeg child and the frame-0 one (F4) started; the strip is Loading and a timer is armed
+        assert Table.spawn_count(a.lp.table) == 3 && a.lp.job.is_some() && a.lp.tick_armed
         assert a.st.open.phase == Phase.Ready && strip_is(a.st.strip.clone(), 1) && c0.len() == 1
         let clip = match a.st.open.clip.clone() { .Some(c) => c, .None => tclip("/none", 0, 0, 1, 1, 1) }
         let st = Strip.for_clip(clip.clone(), STRIP_W)
@@ -50,7 +50,7 @@ test "update_probed_starts_strip" {
         assert strip_is(a.st.strip.clone(), 2) && a.lp.job.is_none() && a.lp.im.pending.is_some()
         assert has(dest) && !has("${dest}.part")
         assert stderr_has("strip_ms=")
-        assert Table.spawn_count(a.lp.table) == 2 && !moving(a.st, 0)
+        assert Table.spawn_count(a.lp.table) == 3 && !moving(a.st, 0)
         App.close(move a)
     }
 }
