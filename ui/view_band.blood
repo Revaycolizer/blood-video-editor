@@ -1,0 +1,17 @@
+namespace blood_video_editor
+
+/// The clip's label band (mockup): 16 px #2c343e, the file name 11 px left and the duration (MM:SS:FF, 11 px mono)
+/// right. Empty while the clip is still being read.
+pub fn view_band(s: AppState, mut v: ui.View<Msg>) {
+    let bg = v.style(ui.Style { bg: .Some(c_band()) })
+    let nm = text_style(mut v, T11, ui.FACE_MEDIUM, c_text())
+    let du = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_quiet())
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(BAND_H), align: ui.Align.Center, pad: ui.Insets { left: S8, right: S8 }, style: bg }
+    v.row("band", box) { mut v =>
+        if s.open.clip.clone() is .Some(c) {
+            user_name(mut v, file_base(c.path.clone()), 480, nm)
+            v.space()
+            v.label_styled(fmt_tc_short(c.duration_ms, c.fps_num, c.fps_den), du)
+        }
+    }
+}

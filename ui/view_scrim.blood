@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+/// Scrim over the frames outside In and Out: the mockup's rgba(8,11,15,.68), which leaves 32 % of the frame. The canvas blends
+/// in linear light, where alpha .68 left 59 % (measured, f1 shots); alpha 1 - (1 - .68)^2.2 = .92 gives the mockup's 32 %.
+pub const SCRIM_A: f32 = 0.92
+
+pub fn scrim_ink() -> ui.Color { ui.Color.from_rgb(0x080b0fu32, SCRIM_A) }
+
+/// The selection accent at alpha `a` (0.55 while an export runs).
+pub fn accent_a(a: f32) -> ui.Color { ui.Color.from_rgb(0xe8605bu32, a) }
+
+fn quad(mut c: ui.canvas.Ctx, x0: f32, y0: f32, x1: f32, y1: f32, ink: ui.Color) {
+    let a = ui.canvas.Pt.new(x0, y0)
+    let b = ui.canvas.Pt.new(x1, y0)
+    let d = ui.canvas.Pt.new(x1, y1)
+    let e = ui.canvas.Pt.new(x0, y1)
+    c.tri_solid(a, b, d, ink, 0u32)
+    c.tri_solid(a, d, e, ink, 0u32)
+}
+
+fn scrim_paint(mut c: ui.canvas.Ctx, xi: f32, xo: f32, a: f32) {
+    let top = STRIP_Y
+    let bot = STRIP_Y + 64.0
+    quad(mut c, TRACK_X, top, TRACK_X + xi, bot, scrim_ink())
+    quad(mut c, TRACK_X + xo, top, TRACK_X + TRACK_W, bot, scrim_ink())
+    let line = accent_a(a)
+    quad(mut c, TRACK_X + xi, SEL_Y, TRACK_X + xo, SEL_Y + 2.0, line)
+    quad(mut c, TRACK_X + xi, SEL_Y + SEL_H - 2.0, TRACK_X + xo, SEL_Y + SEL_H, line)
+}
+
+/// Scrim and the 2 px accent lines between the handles (below the playhead), one canvas.
+pub fn view_scrim(s: AppState, mut v: ui.View<Msg>) {
+    let t = match s.trim.trim.clone() { .Some(t) => t, .None => return }
+    let xi = x_of(t.start(), s.trim.dur)
+    let xo = x_of(t.end(), s.trim.dur)
+    let a = zone_alpha(moving_export(s.export.clone()))
+    v.canvas("scrim", ui.Size { w: ZONE_W, h: ZONE_H }, |mut c, _| { scrim_paint(mut c, xi, xo, a) })
+}

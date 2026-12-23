@@ -1,0 +1,30 @@
+namespace blood_video_editor
+
+// `<stem>-trim.mp4` next to the source, then `-trim-2.mp4`, `-trim-3.mp4`. Pure: the caller says what is taken.
+
+fn file_stem(name: str) -> str {
+    let parts = name.split(".")
+    if parts.len() < 2 || parts[0] == "" && parts.len() == 2 { return name.clone() }
+    let _ = try { parts.remove(parts.len() - 1)? } catch { _ => "" }
+    std.text.join(parts, ".")
+}
+
+/// Candidate number `n` (1 = no number) for `src`.
+pub fn out_candidate(src: str, n: u64) -> str {
+    let names = src.split("/")
+    let stem = file_stem(names[names.len() - 1].clone())
+    let file = if n <= 1 { "${stem}-trim.mp4" } else { "${stem}-trim-${n}.mp4" }
+    names[names.len() - 1] = file
+    std.text.join(names, "/")
+}
+
+/// First candidate that is not in `taken` and is not the source itself.
+pub fn pick_outname(src: str, taken: Vec<str>) -> str {
+    let n: u64 = 1
+    while n < 100000 {
+        let c = out_candidate(src.clone(), n)
+        if c != src && !taken.contains(c.clone()) { return c }
+        n = n + 1
+    }
+    out_candidate(src, n)
+}

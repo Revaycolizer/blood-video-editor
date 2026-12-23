@@ -1,0 +1,61 @@
+namespace blood_video_editor
+
+// The update function with a scripted dialog, scripted ffprobe and the file on MemFs (no window, no process).
+
+fn probe_json() -> str {
+    "{\"streams\":[{\"codec_type\":\"video\",\"codec_name\":\"h264\",\"width\":320,\"height\":180,\"r_frame_rate\":\"15/1\"}],\"format\":{\"duration\":\"3.000000\"}}"
+}
+
+/// One Tick through `on`; returns how many timers it armed.
+fn tick(mut a: App) -> u64 needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut a, Msg.Tick, mut cmds)
+    cmds.len()
+}
+
+test "update_open_picks_then_probes" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let a = App.new()
+        fake_dialog_fixed(mut a.lp.table, "/a.mp4")
+        Table.script(mut a.lp.table, [probe_json()], 0)
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Open(OpenMsg.Open), mut cmds)
+        assert a.lp.dialog.is_some() && a.st.open.phase == Phase.NoClip && cmds.len() == 1
+        let n: u64 = 0
+        while n < 6 && a.st.open.phase != Phase.Ready {
+            let _ = tick(mut a)
+            n = n + 1
+        }
+        assert a.st.open.phase == Phase.Ready && a.lp.dialog.is_none()
+        assert Table.spawn_count(a.lp.table) == 4  // dialog, ffprobe, the strip's one ffmpeg and the frame-0 ffmpeg (F4)
+        let good = match a.st.open.clip.clone() {
+            .Some(c) => c.path == "/a.mp4" && c.size == 3 && c.duration_ms == 3000 && c.width == 320
+            .None => false
+        }
+        App.close(move a)
+        assert good
+    }
+}
+
+test "update_no_timer_rearm_when_idle" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = App.new()
+        assert tick(mut a) == 0 && !a.lp.tick_armed
+        Table.script(mut a.lp.table, [""], 1)
+        let c1 = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Open(OpenMsg.Open), mut c1)
+        assert c1.len() == 1 && a.lp.tick_armed
+        // a second message while a Tick is pending arms nothing: one pending Tick at most
+        let c2 = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Open(OpenMsg.Open), mut c2)
+        assert c2.len() == 0 && Table.spawn_count(a.lp.table) == 1
+        let armed = 0
+        let n: u64 = 0
+        while n < 6 { armed = armed + tick(mut a); n = n + 1 }
+        // one Tick found the dialog still waiting and re-armed; the next saw it cancelled and armed nothing
+        assert armed == 1 && a.lp.dialog.is_none() && !a.lp.tick_armed && tick(mut a) == 0
+        assert a.st.open.phase == Phase.NoClip && !moving(a.st, 0)
+        App.close(move a)
+    }
+}

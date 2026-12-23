@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+const GAP: f32 = 2.0
+
+/// The 2 px gaps (ui-reference section 6, D8): `View.image` takes the whole strip with no uv crop, so the gaps are
+/// `#080b0f` rects over it, at each tile edge but the last. Spacers carry no style, so the image shows through.
+pub fn view_gaps(n: u32, tw: f32, mut v: ui.View<Msg>) {
+    let gap = v.style(ui.Style { bg: .Some(c_sunken()) })
+    v.row("gaps", ui.Box { h: ui.Sizing.fixed(TILE_H.to_f32()) }) { mut v =>
+        let i: u32 = 1
+        while i < n {
+            let lead = if i == 1 { tw - 1.0 } else { tw - GAP }
+            v.rect("gs_${i}", ui.Box { w: ui.Sizing.fixed(lead), h: ui.Sizing.fixed(TILE_H.to_f32()) })
+            v.rect("gp_${i}", ui.Box { w: ui.Sizing.fixed(GAP), h: ui.Sizing.fixed(TILE_H.to_f32()), style: gap })
+            i = i + 1
+        }
+    }
+}
+
+/// Loading (section 7): n skeleton tiles, 114 wide at 16:9, in `#15191e` (the raised surface), a decorative
+/// node each. No shimmer: it would need a timer for a still wait, and UI timers run only while something
+/// moves (the strip job's own Tick is the only one).
+pub fn view_skeleton(n: u32, tw: f32, mut v: ui.View<Msg>) {
+    let tile = v.style(ui.Style { bg: .Some(c_raised()) })
+    v.stack("sk_stack", ui.Box { h: ui.Sizing.fixed(TILE_H.to_f32()) }) { mut v =>
+        v.row("sk", ui.Box { h: ui.Sizing.fixed(TILE_H.to_f32()) }) { mut v =>
+            let i: u32 = 0
+            while i < n {
+                v.rect("sk_${i}", ui.Box { w: ui.Sizing.fixed(tw), h: ui.Sizing.fixed(TILE_H.to_f32()), style: tile })
+                i = i + 1
+            }
+        }
+        view_gaps(n, tw, mut v)
+    }
+}

@@ -1,0 +1,11 @@
+namespace blood_video_editor
+
+/// `name=value` on stderr when BVE_TIMING=1, nothing otherwise. The one file besides main.blood that reads a
+/// BVE_* variable (O9); every `*_ms=` line goes through it.
+pub fn emit(name: str, value: u64) needs { std.sys.Env, std.sys.Stdio } { emit_tag(name, value, "") }
+
+/// Same, with a trailing tag: `export_ms=<n> mode=copy`.
+pub fn emit_tag(name: str, value: u64, tag: str) needs { std.sys.Env, std.sys.Stdio } {
+    let on = if std.sys.Env.var("BVE_TIMING") is .Some(x) { x == "1" } else { false }
+    if on { std.sys.Stdio.eprintln("${name}=${value}${tag}") }
+}

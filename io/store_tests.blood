@@ -1,0 +1,61 @@
+namespace blood_video_editor
+
+// Store over MemFs (Store.Live + provide std.sys.MemFs is the in-memory store: no second layer to keep in step).
+
+fn bytes3() -> Vec<u8> { [1, 2, 3] }
+
+test "store_mem_roundtrip" {
+    provide { Store.Live, std.sys.MemFs } {
+        assert !Store.exists("/c/a.rgba")
+        Store.ensure_dir("/c")?
+        Store.write_atomic("/c/a.rgba", bytes3())?
+        assert Store.exists("/c/a.rgba")
+        assert Store.read("/c/a.rgba")? == bytes3()
+        let (len, _) = Store.stat("/c/a.rgba")?
+        assert len == 3
+        // link_new fails when the target exists, works when it does not
+        let dup: u64 = try { Store.link_new("/c/a.rgba", "/c/a.rgba")?; 0 } catch { _ => 1 }
+        assert dup == 1
+        Store.link_new("/c/a.rgba", "/c/b.rgba")?
+        assert Store.read("/c/b.rgba")? == bytes3()
+    }
+}
+
+test "store_rename_replaces" {
+    provide { Store.Live, std.sys.MemFs } {
+        Store.ensure_dir("/c")?
+        Store.write_atomic("/c/old", [9, 9])?
+        Store.write_atomic("/c/new", bytes3())?
+        Store.rename("/c/new", "/c/old")?
+        assert Store.read("/c/old")? == bytes3()
+        assert !Store.exists("/c/new")
+    }
+}
+
+test "store_full_write_errors" {
+    provide { Store.Full, std.sys.MemFs } {
+        std.sys.Fs.make_dir_all("/c")?
+        std.sys.write_text("/c/seed", "ab")?
+        // reads still work, every write fails with DiskFull
+        assert Store.exists("/c/seed")
+        assert Store.read("/c/seed")?.len() == 2
+        let w: i32 = try { Store.write_atomic("/c/x", bytes3())?; 0 } catch { AppError.DiskFull => 1, _ => 2 }
+        let r: i32 = try { Store.rename("/c/seed", "/c/y")?; 0 } catch { AppError.DiskFull => 1, _ => 2 }
+        let d: i32 = try { Store.ensure_dir("/c/z")?; 0 } catch { AppError.DiskFull => 1, _ => 2 }
+        let l: i32 = try { Store.link_new("/c/seed", "/c/l")?; 0 } catch { AppError.DiskFull => 1, _ => 2 }
+        assert w == 1 && r == 1 && d == 1 && l == 1
+        assert !Store.exists("/c/x") && Store.exists("/c/seed")
+    }
+}
+
+test "store_remove_missing_ok" {
+    provide { Store.Live, std.sys.MemFs } {
+        Store.ensure_dir("/c")?
+        Store.remove("/c/none")?
+        Store.write_atomic("/c/a", bytes3())?
+        Store.remove("/c/a")?
+        assert !Store.exists("/c/a")
+        let miss: i32 = try { Store.read("/c/a")?; 0 } catch { AppError.CannotRead => 1, _ => 2 }
+        assert miss == 1
+    }
+}

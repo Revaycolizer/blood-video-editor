@@ -1,0 +1,71 @@
+namespace blood_video_editor
+
+// F1/F2/F5 model side: the Tab order (In, Out, strip, Export/Cancel, Open), when the ring clears, what
+// Enter does on a ring, and the export lock. `trimmed`, `exporting`, `with_export` come from the ui tests.
+
+fn ring_name(r: Ring) -> str {
+    match r { .In => "in", .Out => "out", .Strip => "strip", .Action => "action", .Open => "open" }
+}
+
+fn order_of(s: AppState) -> str {
+    let o = ring_order(s)
+    let t = ""
+    for i in 0..o.len() { t = "${t}${ring_name(o[i].clone())} " }
+    t
+}
+
+fn ring_at(f: FocusState) -> str { match f.ring { .Some(r) => ring_name(r), .None => "none" } }
+
+fn walk(s: AppState, m: FocusMsg, n: u64) -> str {
+    let f = FocusState.new()
+    let t = ""
+    for _ in 0..n {
+        f = step_focus(f, m.clone(), ring_order(s.clone()))
+        t = "${t}${ring_at(f.clone())} "
+    }
+    t
+}
+
+test "focus_tab_order" {
+    let s = trimmed()
+    assert order_of(s.clone()) == "in out strip action open "
+    assert walk(s.clone(), FocusMsg.Next, 6) == "in out strip action open in "
+    assert walk(s.clone(), FocusMsg.Prev, 6) == "open action strip out in open "
+    assert order_of(AppState.new()) == "open "
+    assert order_of(exporting(10)) == "action "
+    assert order_of(with_export(ExportState.Done("/v/a-trim.mp4", ""))) == "in out strip action open "
+    assert ring_at(step_focus(FocusState.new(), FocusMsg.Clear, ring_order(s))) == "none"
+}
+
+fn ring_after(s: AppState, m: Msg) -> str { let (n, _) = step(s.clone(), m.clone(), 0); ring_at(n.focus) }
+
+fn end_of(s: AppState) -> u64 { match s.trim.trim.clone() { .Some(t) => t.end(), .None => 0 } }
+
+test "focus_ring_clears_and_activates" {
+    let s = trimmed()
+    let on = AppState { focus: FocusState { ring: .Some(Ring.In) }, ..s.clone() }
+    assert ring_after(s.clone(), Msg.Focus(FocusMsg.Next)) == "in"
+    assert ring_after(on.clone(), Msg.Trim(TrimMsg.DragStart(Which.Out))) == "none"
+    assert ring_after(on.clone(), Msg.Open(OpenMsg.Open)) == "none"
+    assert ring_after(on.clone(), Msg.Export(ExportMsg.Start)) == "none"
+    assert ring_after(on.clone(), Msg.Trim(TrimMsg.Nudge { which: Which.In, delta_ms: 33 })) == "in"
+    let act = AppState { focus: FocusState { ring: .Some(Ring.Action) }, ..s.clone() }
+    let opn = AppState { focus: FocusState { ring: .Some(Ring.Open) }, ..s.clone() }
+    assert is_start(ring_msg(act)) && is_open_msg_o(ring_msg(opn))
+    assert ring_msg(on).is_none()
+    let run = AppState { focus: FocusState { ring: .Some(Ring.Action) }, ..exporting(10) }
+    assert is_cancel(ring_msg(run))
+}
+
+fn is_start(m: Option<Msg>) -> bool { match m { .Some(Msg.Export(ExportMsg.Start)) => true, _ => false } }
+fn is_cancel(m: Option<Msg>) -> bool { match m { .Some(Msg.Export(ExportMsg.Cancel)) => true, _ => false } }
+fn is_open_msg_o(m: Option<Msg>) -> bool { match m { .Some(Msg.Open(OpenMsg.Open)) => true, _ => false } }
+
+test "focus_export_lock_ignores_handles" {
+    let s = exporting(10)
+    let (a, _) = step(s.clone(), Msg.Trim(TrimMsg.DragStart(Which.In)), 0)
+    let (b, _) = step(s.clone(), Msg.Trim(TrimMsg.Nudge { which: Which.Out, delta_ms: 500 }), 0)
+    let (c, _) = step(s.clone(), Msg.Open(OpenMsg.Open), 0)
+    assert a.trim.drag.is_none() && b.trim.trim.is_some() && c.open.phase is .Ready
+    assert end_of(b) == end_of(s)
+}

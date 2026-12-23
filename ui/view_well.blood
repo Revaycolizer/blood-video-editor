@@ -1,0 +1,56 @@
+namespace blood_video_editor
+
+// The preview well (600x338, square corners, 1 px border) and what it holds by phase. Named fns only: a closure that
+// holds a closure cannot be passed to a user fn.
+
+/// The empty state (v2 section 5): the line, a ghost Open that works, and the failure above them after a failed open.
+fn empty_body(why: str, mut v: ui.View<Msg>) {
+    let line = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, align: ui.Align.Center, justify: ui.Justify.Center }
+    v.col("empty_in", box) { mut v =>
+        if why.len() > 0 { view_status(why, mut v) }
+        v.label_styled("Open a clip to begin", line)
+        ghost_sized("open_clip", "Open clip", Msg.Open(OpenMsg.Open), ui.Sizing.fixed(96.0), mut v)
+    }
+}
+
+fn centred(mut v: ui.View<Msg>, key: str, body: |mut ui.View<Msg>| -> ()) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, justify: ui.Justify.Center }
+    v.col(key, box) { mut v => body(mut v) }
+}
+
+fn reading(mut v: ui.View<Msg>) {
+    let line = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+    v.label_styled("Reading clip", line)
+}
+
+/// The still, scaled to fit the well's inner 598x336 with its aspect kept (16:9 fills it).
+fn still_image(c: Clip, still: ui.ImageId, mut v: ui.View<Msg>) {
+    let (w, h) = frame_size(c)
+    let k0 = (PREV_W - 2.0) / w.to_f32()
+    let k1 = (PREV_H - 2.0) / h.to_f32()
+    let k = if k0 < k1 { k0 } else { k1 }
+    centred(mut v, "still_at", |mut v| { v.image("still_img", ui.Size { w: w.to_f32() * k, h: h.to_f32() * k }, still) })
+}
+
+fn well_body(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
+    match s.open.phase.clone() {
+        .NoClip => empty_body("", mut v)
+        .Failed(why) => empty_body(why, mut v)
+        .Probing => centred(mut v, "wait_at", |mut v| { reading(mut v) })
+        .Ready => {
+            if s.trim.preview_failed {
+                centred(mut v, "nopv_at", |mut v| { view_status("no preview", mut v) })
+            } else if !still.is_none() {
+                if s.open.clip.clone() is .Some(c) { still_image(c, still, mut v) }
+            }
+        }
+    }
+}
+
+/// The preview: black ground once a frame shows, the lane colour before.
+pub fn view_well(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
+    let ink = if !still.is_none() && s.open.phase == Phase.Ready { ui.Color.from_rgb(0x000000u32, 1.0) } else { c_lane() }
+    let ground = v.style(ui.Style { bg: .Some(ink), border_w: 1.0, border: .Some(c_border()), clip_children: true })
+    v.stack("well", ui.Box { w: ui.Sizing.fixed(PREV_W), h: ui.Sizing.fixed(PREV_H), style: ground }) { mut v => well_body(s, still, mut v) }
+}

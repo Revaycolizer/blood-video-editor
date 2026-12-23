@@ -1,0 +1,29 @@
+namespace blood_video_editor
+
+// F4: a clip that just opened asks for frame 0 once, so the stage shows a still. `opened`, `tr` and `img` come
+// from model_trim_tests.blood.
+
+test "model_first_frame_fires_zero_once" {
+    let s = tr(opened(), TrimMsg.First, 5)
+    assert s.trim.scrub.seq == 1 && s.trim.scrub.inflight.is_some() && moving(s.clone(), 5)
+    let f = match s.trim.take_fire() { .Some(f) => (f.seq, f.ms, f.abort_prev), .None => (0u64, 99u64, true) }
+    assert f == (1, 0, false)
+    // asked twice: still one request (the frame on screen or in flight is already time 0)
+    let s = tr(s, TrimMsg.First, 9)
+    assert s.trim.take_fire().is_none() && s.trim.scrub.seq == 1
+    // the reply is the newest fire, so it is shown
+    let s = tr(s, TrimMsg.FrameReady(1, img()), 30)
+    assert s.trim.frame.is_some() && !moving(s, 30)
+}
+
+// F8: a press on the strip with no movement (a click) puts the playhead under the pointer and fires that frame.
+test "model_head_press_jumps_to_pointer" {
+    let s = tr(opened(), TrimMsg.HeadStart(0.5), 0)
+    assert s.trim.is_dragging() && s.trim.scrub.want_ms == 1500 && span(s.clone()) == (0, 3000)
+    let s = tr(s, TrimMsg.DragEnd, 1)
+    let f = match s.trim.take_fire() { .Some(f) => f.ms, .None => 99u64 }
+    assert f == 1500 && !s.trim.is_dragging()
+    // a cancelled press goes back to where the playhead was
+    let c = tr(tr(opened(), TrimMsg.HeadStart(0.5), 0), TrimMsg.DragCancel, 1)
+    assert c.trim.scrub.want_ms == 0
+}

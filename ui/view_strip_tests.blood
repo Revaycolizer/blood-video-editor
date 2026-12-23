@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+// The strip view: skeleton tiles while Loading, one image node when Ready, the status line when Failed.
+// Clip 320x180 gives 114 px tiles and n = ceil(1040 / 114) = 10.
+
+fn is_fixed(s: ui.Sizing, want: f32) -> bool {
+    match s { .Fixed { pt } => pt == want, _ => false }
+}
+
+fn tiles(v: ui.View<Msg>, w: f32, h: f32) -> u64 {
+    let n: u64 = 0
+    for i in 0..v.decl.w.len() {
+        if is_fixed(v.decl.w[i], w) && is_fixed(v.decl.h[i], h) { n = n + 1 }
+    }
+    n
+}
+
+fn strip_state(st: StripState) -> AppState {
+    let s = state_with(clip_at("/v/a.mp4"))
+    s.strip = st.clone()
+    s
+}
+
+fn drawn_img(s: AppState, img: ui.ImageId) -> ui.View<Msg> {
+    let v = ui.View.empty<Msg>(1120.0, 680.0)
+    view_main(s, mut v, ui.Theme.dark(), img)
+    v.finish_build()
+    v
+}
+
+test "ui_strip_placeholder_draws" {
+    let n = Strip.for_clip(clip_at("/v/a.mp4"), STRIP_W).n.to_u64()
+    assert n == 10
+    let loading = drawn_img(strip_state(StripState.Loading), ui.ImageId.none())
+    assert tiles(loading, 114.0, 64.0) == n && loading.decl.images.len() == 0
+    let probing = drawn_img(strip_state(StripState.Idle), ui.ImageId.none())
+    assert tiles(probing, 114.0, 64.0) == n
+    let id = match ui.ExternalSlot.new(1) { .Some(slot) => ui.ImageId.external(slot), .None => ui.ImageId.none() }
+    assert !id.is_none()
+    let data = StripImg { w: 1140, h: 64, bytes: [] }
+    let ready = drawn_img(strip_state(StripState.Ready(data.clone())), id)
+    // the strip is the one image (Details no longer repeats a thumbnail); the skeleton tiles are gone
+    assert ready.decl.images.len() == 1 && tiles(ready, 1140.0, 64.0) == 1 && tiles(ready, 114.0, 64.0) == 0
+    // the image is queued but not uploaded yet: still the skeleton, never a blank strip
+    let wait = drawn_img(strip_state(StripState.Ready(data)), ui.ImageId.none())
+    assert tiles(wait, 114.0, 64.0) == n && wait.decl.images.len() == 0
+    let failed = drawn_img(strip_state(StripState.Failed), ui.ImageId.none())
+    let t = all_text(failed)
+    assert t.contains("no thumbnails") && t.contains("!") && failed.decl.images.len() == 0
+    let none = drawn_img(AppState.new(), ui.ImageId.none())
+    assert tiles(none, 114.0, 64.0) == 0
+}

@@ -1,0 +1,26 @@
+namespace blood_video_editor
+
+test "outname_free" {
+    assert pick_outname("/v/a.mp4", []) == "/v/a-trim.mp4"
+    assert pick_outname("/v/My Clip.mov", []) == "/v/My Clip-trim.mp4"
+    assert pick_outname("/v/a.b.mp4", []) == "/v/a.b-trim.mp4"
+    assert pick_outname("a.mp4", []) == "a-trim.mp4"
+    assert pick_outname("/v/noext", []) == "/v/noext-trim.mp4"
+}
+
+test "outname_suffix_2_3" {
+    let t1: Vec<str> = ["/v/a-trim.mp4"]
+    assert pick_outname("/v/a.mp4", t1.clone()) == "/v/a-trim-2.mp4"
+    assert pick_outname("/v/a.mp4", ["/v/a-trim.mp4", "/v/a-trim-2.mp4"]) == "/v/a-trim-3.mp4"
+    assert out_candidate("/v/a.mp4", 1) == "/v/a-trim.mp4" && out_candidate("/v/a.mp4", 7) == "/v/a-trim-7.mp4"
+}
+
+test "outname_not_src" {
+    // exporting an export: never the source path itself
+    let s = "/v/a-trim.mp4"
+    assert pick_outname(s, []) == "/v/a-trim-trim.mp4"
+    verify.property(seed: 3, trials: 60) { mut t =>
+        let src = out_candidate("/v/clip.mp4", t.uint_span(1, 9))
+        pick_outname(src.clone(), [src.clone()]) != src && pick_outname(src.clone(), []) != src
+    }
+}

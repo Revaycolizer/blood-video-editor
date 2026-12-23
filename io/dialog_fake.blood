@@ -1,0 +1,13 @@
+namespace blood_video_editor
+
+// Test doubles for the dialog: script the Proc.Fake child that Dialog.Zenity will spawn next.
+
+/// The user picks `path` (zenity prints it and exits 0).
+pub fn fake_dialog_fixed(mut t: Table, path: str) {
+    Table.script(mut t, ["${path}\n"], 0)
+}
+
+/// The user cancels (zenity exits 1, prints nothing).
+pub fn fake_dialog_cancel(mut t: Table) {
+    Table.script(mut t, [], 1)
+}

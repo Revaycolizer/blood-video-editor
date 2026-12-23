@@ -1,0 +1,26 @@
+namespace blood_video_editor
+
+// F4: opening a clip also fetches frame 0 (ONE extra ffmpeg exec, accepted). The strip's own rule is unchanged:
+// a cache hit starts no strip job. `json`, `tick1`, `seed_part`, `strip_is` come from update_strip_tests.blood.
+
+test "update_open_fetches_frame_zero" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let base = "/scratch/cache"
+        let a = App.new()
+        a.lp.base = base.clone()
+        Table.script(mut a.lp.table, [json()], 0)
+        Table.script(mut a.lp.table, [], 0)
+        Table.script(mut a.lp.table, [], 0)
+        let c0 = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Open(OpenMsg.Picked("/a.mp4")), mut c0)
+        // probe, the strip's ffmpeg and the one frame-0 ffmpeg; the frame job answers seq 1
+        assert Table.spawn_count(a.lp.table) == 3 && a.lp.job.is_some() && a.lp.still.run.is_some()
+        assert a.st.trim.scrub.seq == 1 && a.st.trim.frame.is_none() && a.lp.tick_armed
+        seed_part(frame_part(base.clone(), 1), cache_dir(base.clone()), 640 * 360 * 4)
+        let n: u64 = 0
+        while n < 6 && a.st.trim.frame.is_none() { let _ = tick1(mut a); n = n + 1 }
+        assert a.st.trim.frame.is_some() && a.lp.still.run.is_none() && Table.spawn_count(a.lp.table) == 3
+        App.close(move a)
+    }
+}

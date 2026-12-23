@@ -1,0 +1,44 @@
+namespace blood_video_editor
+
+// tclip() lives in strip_tests.blood, find_arg() in cmd_strip_tests.blood.
+
+fn at(a: Vec<str>, want: str) -> u64 {
+    let i: u64 = 0
+    while i < a.len() {
+        if a[i] == want { return i }
+        i = i + 1
+    }
+    a.len()
+}
+
+test "cmd_frame_ss_before_i" {
+    let c = tclip("/v/a.mp4", 1, 2, 320, 180, 3000)
+    let a = frame_argv(c.clone(), 1234, "/t/f.part")
+    assert a[0] == ffmpeg_path() && at(a.clone(), "-ss") < at(a.clone(), "-i")
+    assert a[at(a.clone(), "-ss") + 1] == "1.234" && a[at(a.clone(), "-i") + 1] == "/v/a.mp4"
+    assert find_arg(a.clone(), "scale=640:360") == 1 && a[a.len() - 1] == "/t/f.part"
+    let want = ["-nostdin", "-v", "error", "-ss", "1.234", "-i", "/v/a.mp4", "-frames:v", "1",
+        "-vf", "scale=640:360", "-f", "rawvideo", "-pix_fmt", "rgba", "/t/f.part"]
+    let i: u64 = 0
+    while i < want.len() {
+        assert a[i + 1] == want[i]
+        i = i + 1
+    }
+    assert a.len() == want.len() + 1
+    // sizes: 16:9 fills the box; others fit inside it with even sides
+    assert frame_size(c.clone()) == (640, 360)
+    assert frame_size(tclip("/x", 1, 1, 1920, 1080, 9)) == (640, 360)
+    assert frame_size(tclip("/x", 1, 1, 1000, 1000, 9)) == (360, 360)
+    assert frame_size(tclip("/x", 1, 1, 1080, 1920, 9)) == (202, 360)
+    assert frame_size(tclip("/x", 1, 1, 0, 0, 9)) == (640, 360)
+    assert fmt_ss(60_007) == "60.007" && fmt_ss(0) == "0.000"
+}
+
+test "cmd_frame_argv_special_chars" {
+    let c = tclip("/v/a b\"c;d$(x).mp4", 1, 2, 320, 180, 3000)
+    let a = frame_argv(c, 0, "/t/f.part")
+    assert find_arg(a.clone(), "/v/a b\"c;d$(x).mp4") == 1 && a[at(a.clone(), "-i") + 1] == "/v/a b\"c;d$(x).mp4"
+    let d = tclip("-evil.mp4", 1, 2, 320, 180, 3000)
+    let b = frame_argv(d, 5, "/t/f.part")
+    assert find_arg(b.clone(), "./-evil.mp4") == 1 && at(b.clone(), "-ss") < at(b, "-i")
+}

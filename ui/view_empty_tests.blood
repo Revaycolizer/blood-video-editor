@@ -1,0 +1,26 @@
+namespace blood_video_editor
+
+// The empty window (no clip): the ruler and the footer keep their structure, quiet. `drawn`, `all_text` come from
+// view_tests.blood and `trimmed` from view_handles_tests.blood.
+
+test "ui_empty_ruler_and_footer" {
+    let v = drawn(AppState.new())
+    let t = all_text(v.clone())
+    // ruler 00:00 to 00:20 (the end label right-aligned at the last tick); footer IN, OUT, LENGTH at 00:00:00:00
+    assert t.contains("00:00") && t.contains("00:08") && t.contains("00:18") && t.contains("00:20")
+    assert t.contains("IN") && t.contains("OUT") && t.contains("LENGTH") && t.contains("00:00:00:00")
+    assert !t.contains("Drag the handles or press I and O")
+    // the lane's ticks are one canvas: 41 rects of two triangles
+    assert v.decl.tris.len() >= 82
+}
+
+test "ui_clip_ruler_ends_at_the_duration" {
+    // 3 s clip: labels 00:00 and 00:02, the end label 00:03; no 00:20
+    let t = all_text(drawn(trimmed()))
+    assert t.contains("00:02") && t.contains("00:03") && !t.contains("00:20")
+}
+
+test "ui_handles_stay_inside_the_clip" {
+    assert in_vis_x(0.0) == TRACK_X && in_vis_x(500.0) == TRACK_X + 500.0 - HANDLE_W && in_vis_x(4.0) == TRACK_X
+    assert out_vis_x(TRACK_W) == TRACK_X + TRACK_W - HANDLE_W && out_vis_x(500.0) == TRACK_X + 500.0
+}

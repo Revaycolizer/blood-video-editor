@@ -1,0 +1,66 @@
+namespace blood_video_editor
+
+/// What a poll of the strip job returned. Ready carries the image and whether it is now in the cache
+/// (false: the cache could not be written, the strip lives in memory only).
+pub enum StripPoll { Waiting, Ready(StripImg, bool), Failed(AppError) }
+
+/// One strip job: a cache hit is read up front, a miss owns the handle of its ONE ffmpeg child.
+pub struct StripJob { st: Strip, dest: str, part: str, h: Option<Handle>, hit: Option<StripImg> }
+
+fn load(st: Strip, path: str) -> Option<StripImg> needs { Store } {
+    let len = strip_len(st)
+    let size = try { Store.stat(path)?.0 } catch { _ => return .None }
+    if size != len { return .None }
+    let bytes = try { Store.read(path)? } catch { _ => return .None }
+    if bytes.len() != len { return .None }
+    .Some(StripImg { w: st.n * st.tile_w, h: st.tile_h, bytes })
+}
+
+/// Cache hit (right length): no process. Miss: make the dir (best effort), spawn ONE ffmpeg to `<key>.rgba.part`.
+pub fn strip_start(mut t: Table, clip: Clip, base: str) -> StripJob needs { Proc, Store } {
+    let st = Strip.for_clip(clip.clone(), STRIP_W)
+    let dest = cache_file(clip.clone(), st.clone(), base)
+    let part = "${dest}.part"
+    let hit = load(st.clone(), dest)
+    if hit.is_some() { return StripJob { st, dest, part, h: .None, hit } }
+    let _ = try { Store.ensure_dir(cache_dir(base))? } catch { _ => () }
+    let h = Proc.spawn(mut t, strip_argv(clip, st.clone(), part.clone()))
+    StripJob { st, dest, part, h: .Some(h), hit: .None }
+}
+
+fn fail_job(j: StripJob, move e: AppError) -> StripPoll needs { Store } {
+    let _ = try { Store.remove(j.part.clone())? } catch { _ => () }
+    .Failed(e)
+}
+
+/// One poll (POLL_MS). Finished child: exit code, length check, rename `.part` into place. A rename that
+/// fails (disk full, read-only) still returns the strip, uncached.
+pub fn strip_poll(mut t: Table, mut j: StripJob) -> StripPoll needs { Proc, Store } {
+    if j.hit.clone() is .Some(i) { return .Ready(i, true) }
+    let h = match j.h.clone() { .Some(x) => x, .None => return .Failed(AppError.StripFailed) }
+    let c = Proc.poll(mut t, h, POLL_MS)
+    if !c.done { return .Waiting }
+    let code = match Proc.try_wait(mut t, h) { .Some(n) => n, .None => -1 }
+    if code == 127 { return fail_job(j, AppError.FfmpegMissing) }
+    if code != 0 { return fail_job(j, AppError.StripFailed) }
+    let img = match load(j.st.clone(), j.part.clone()) {
+        .Some(i) => i
+        .None => return fail_job(j, AppError.StripFailed)
+    }
+    let cached = try { Store.rename(j.part.clone(), j.dest.clone())?; true } catch { _ => false }
+    if !cached { let _ = try { Store.remove(j.part.clone())? } catch { _ => () } }
+    .Ready(img, cached)
+}
+
+/// Poll to the end (bounded; a child that never finishes is aborted). For tests and headless use.
+pub fn strip_run(mut t: Table, clip: Clip, base: str) -> StripPoll needs { Proc, Store } {
+    let j = strip_start(mut t, clip, base)
+    let n: u64 = 0
+    while n < 20000 {
+        let p = strip_poll(mut t, mut j)
+        if !(p is .Waiting) { return p }
+        n = n + 1
+    }
+    if j.h.clone() is .Some(h) { Proc.abort(mut t, h) }
+    fail_job(j, AppError.StripFailed)
+}

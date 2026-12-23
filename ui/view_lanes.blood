@@ -1,0 +1,18 @@
+namespace blood_video_editor
+
+/// The lanes behind the clip row (mockup): the V1 header 56x80 at window x 8 and the track lane 1040x80 at x 68,
+/// both #0f1216, the header with "V1" only (no eye or lock: there is nothing to hide or lock). Always drawn, so an
+/// empty timeline reads as an empty lane.
+pub fn view_lanes(mut v: ui.View<Msg>) {
+    let lane = v.style(ui.Style { bg: .Some(c_lane()) })
+    let head = v.style(ui.Style { bg: .Some(c_lane()), radius: R4 })
+    let tx = text_style(mut v, T12, ui.FACE_SEMIBOLD, c_quiet())
+    v.col("lane_head", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: 4.0, top: CLIP_Y } }) { mut v =>
+        v.col("lane_vh", ui.Box { w: ui.Sizing.fixed(56.0), h: ui.Sizing.fixed(CLIP_H), style: head, pad: ui.Insets { left: 8.0, top: 4.0 } }) { mut v =>
+            v.label_styled("V1", tx)
+        }
+    }
+    v.col("lane_track", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: TRACK_X, top: CLIP_Y } }) { mut v =>
+        v.rect("lane_tr", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(CLIP_H), style: lane })
+    }
+}

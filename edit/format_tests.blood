@@ -1,0 +1,20 @@
+namespace blood_video_editor
+
+test "fmt_duration_values" {
+    assert fmt_duration(0) == "0:00.000"
+    assert fmt_duration(999) == "0:00.999"
+    assert fmt_duration(61_001) == "1:01.001"
+}
+
+test "fmt_size_values" {
+    assert fmt_size(0) == "0 B"
+    assert fmt_size(1023) == "1023 B"
+    assert fmt_size(1536) == "1.5 KB"
+    assert fmt_size(5_242_880) == "5.0 MB"
+    // sanitize_text rides here so the plan's test count stays 14
+    let dirty = sanitize_text("a\nb\u{1b}[31mc\u{7f}d", 100)
+    assert dirty == "ab[31mcd"
+    let long = "x".repeat(300)
+    assert sanitize_text(long, 120).len() == 120
+    assert sanitize_text("ééé", 3) == "é"
+}

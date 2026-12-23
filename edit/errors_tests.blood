@@ -1,0 +1,29 @@
+namespace blood_video_editor
+
+fn all_errors() -> Vec<AppError> {
+    [
+        .ZenityMissing, .DialogFailed, .CannotRead, .NoVideoTrack, .BadDuration,
+        .ProbeSpawn, .ProbeTimeout, .FfmpegMissing, .StripFailed, .CacheUnwritable, .FrameFailed,
+        .ExportFailed("exit 1"), .DiskFull, .Cancelled,
+    ]
+}
+
+test "errors_text_covers_every_variant" {
+    let all = all_errors()
+    assert all.len() == 14
+    for e in all {
+        let t = user_text(e)
+        assert t.len() > 0
+        assert !t.contains("/home")
+    }
+}
+
+test "errors_text_names_zenity" {
+    assert user_text(.ZenityMissing) == "file dialog needs zenity: install it"
+}
+
+test "errors_export_reason_drops_the_exit_prefix" {
+    assert export_reason("export failed: ffmpeg exit 243: Error opening output files: Permission denied") == "Error opening output files: Permission denied"
+    assert export_reason("export failed: ffmpeg exit 1") == "ffmpeg exit 1" && export_reason("ffmpeg exit 7: x") == "x"
+    assert export_reason("disk full") == "disk full" && export_reason("ffmpeg exit 5:x") == "ffmpeg exit 5:x"
+}

@@ -1,0 +1,100 @@
+namespace blood_video_editor
+
+// Scrub state machine: pure, the loop passes `now_ms`. Clock.Test + TestControl stand in for the loop's clock.
+
+fn now() -> u64 needs { std.sys.Clock } { std.sys.Clock.now() / 1_000_000 }
+fn wait(ms: u64) needs { std.sys.Clock.TestControl } { std.sys.Clock.Test.advance(std.time.millis(ms.to_i64())) }
+fn fseq(f: Option<Fire>) -> u64 { match f { .Some(x) => x.seq, .None => 0 } }
+fn fms(f: Option<Fire>) -> u64 { match f { .Some(x) => x.ms, .None => 0 } }
+fn fabort(f: Option<Fire>) -> bool { match f { .Some(x) => x.abort_prev, .None => false } }
+
+test "scrub_debounce_fires_once_per_40ms" {
+    provide { std.sys.Clock.Test } {
+        let s = Scrub.new(67)
+        let fires: u64 = 0
+        let i: u64 = 0
+        // pointer moves 1 s every 10 ms for 100 ms; each frame replies at once
+        while i < 10 {
+            s.moved(1000 * (i + 1))
+            let f = s.tick(now())
+            if fseq(f.clone()) > 0 { fires = fires + 1; assert s.reply(fseq(f)) }
+            wait(10)
+            i = i + 1
+        }
+        assert fires == 3 && s.applied == 3
+    }
+}
+
+test "scrub_stale_reply_dropped" {
+    provide { std.sys.Clock.Test } {
+        let s = Scrub.new(67)
+        s.moved(1000)
+        let a = s.tick(now())
+        assert fseq(a.clone()) == 1 && !fabort(a)
+        wait(200)
+        s.moved(2000)
+        let b = s.tick(now())
+        assert fseq(b.clone()) == 2 && fabort(b)
+        // the aborted frame's late reply is stale; the newest is applied
+        assert !s.reply(1) && s.applied == 0
+        assert s.reply(2) && s.applied == 2 && s.shown_ms == Option.Some(2000)
+        assert !s.reply(1) && !s.reply(2) && s.applied == 2
+    }
+}
+
+test "scrub_one_inflight" {
+    provide { std.sys.Clock.Test } {
+        let s = Scrub.new(67)
+        s.moved(1000)
+        assert fseq(s.tick(now())) == 1
+        s.moved(3000)
+        wait(40)
+        assert !s.should_fire(now()) && fseq(s.tick(now())) == 0
+        wait(110)
+        assert !s.should_fire(now())
+        wait(1)
+        // only a frame slower than 150 ms makes room, and it aborts the slow one
+        let f = s.tick(now())
+        assert fseq(f.clone()) == 2 && fabort(f) && s.seq == 2
+        // failure of the newest frees the slot without touching what is shown
+        s.failed(2)
+        assert s.inflight.is_none() && s.applied == 0 && s.shown_ms.is_none()
+    }
+}
+
+test "scrub_drag_cancel_restores" {
+    provide { std.sys.Clock.Test } {
+        let s = Scrub.new(67)
+        s.begin(1000)
+        s.moved(2500)
+        let a = s.tick(now())
+        assert fms(a.clone()) == 2500 && s.reply(fseq(a))
+        wait(40)
+        assert !s.cancel() && s.want_ms == 1000
+        // the shown frame is the dragged one: the restored time is fired again
+        let b = s.tick(now())
+        assert fms(b.clone()) == 1000 && fseq(b) == 3
+        // cancel with a frame in flight aborts it; its reply is dropped
+        assert s.reply(3)
+        s.moved(4000)
+        wait(40)
+        assert fseq(s.tick(now())) == 4
+        assert s.cancel() && s.inflight.is_none() && !s.reply(4)
+    }
+}
+
+test "scrub_end_fires_exact_ms" {
+    provide { std.sys.Clock.Test } {
+        let s = Scrub.new(67)
+        s.begin(1000)
+        s.moved(2000)
+        assert fseq(s.tick(now())) == 1
+        wait(5)
+        // inside the debounce window and with a frame in flight: End still fires the exact ms
+        let e = s.end(2345, now())
+        assert fms(e.clone()) == 2345 && fabort(e) && s.want_ms == 2345 && s.before.is_none()
+        assert s.reply(2) && s.shown_ms == Option.Some(2345)
+        // ending where the last frame already is fires nothing
+        assert fseq(s.end(2345, now())) == 0
+    }
+}

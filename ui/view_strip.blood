@@ -1,0 +1,53 @@
+namespace blood_video_editor
+
+/// The strip image fades in over LEAD (0.15 s) as soon as it mounts. One image: the 40 ms stagger cannot be done
+/// (no per-tile image).
+fn strip_image(img: StripImg, id: ui.ImageId, n: u32, tw: f32, mut v: ui.View<Msg>) {
+    let fade = v.style(ui.Style { fade_enter: true, transition: ui.Transition.Curve(ui.motion.LEAD.enter) })
+    v.stack("strip_stack", ui.Box { h: ui.Sizing.fixed(TILE_H.to_f32()) }) { mut v =>
+        v.image_styled("strip_img", ui.Size { w: img.w.to_f32(), h: img.h.to_f32() }, id, fade)
+        view_gaps(n, tw, mut v)
+    }
+}
+
+/// The 64 px of thumbnails (114 wide, 2 px gutters) under the label band, cropped by the clip's frame. Skeleton
+/// until the image is uploaded.
+fn strip_frame(s: AppState, id: ui.ImageId, st: Strip, mut v: ui.View<Msg>) {
+    let tw = st.tile_w.to_f32()
+    let ground = v.style(ui.Style { bg: .Some(c_sunken()), clip_children: true })
+    v.col("strip", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(TILE_H.to_f32()), style: ground }) { mut v =>
+        match s.strip.clone() {
+            .Ready(img) => {
+                if id.is_none() { view_skeleton(st.n, tw, mut v) } else { strip_image(img, id, st.n, tw, mut v) }
+            }
+            _ => view_skeleton(st.n, tw, mut v)
+        }
+    }
+}
+
+/// Thumbnails. Failed: the "no thumbnails" line through `view_status`; trimming is unaffected. Probing, with no
+/// clip yet: the 16:9 skeleton at the default tile size.
+fn strip_body(s: AppState, id: ui.ImageId, mut v: ui.View<Msg>) {
+    let c = match s.open.clip.clone() {
+        .Some(c) => c
+        .None => { strip_frame(s, id, Strip { n: 10, tile_w: TILE_W.to_u32(), tile_h: TILE_H }, mut v); return }
+    }
+    match s.strip.clone() {
+        .Failed => view_status("no thumbnails", mut v)
+        _ => strip_frame(s, id, Strip.for_clip(c, STRIP_W), mut v)
+    }
+}
+
+/// The clip row (mockup): 1040x80, a 16 px label band (name left, duration right) over the thumbnails, a 1 px #3a424d
+/// outline with radius 4 on top. It always fills the track: the strip is the whole clip.
+pub fn view_strip(s: AppState, id: ui.ImageId, mut v: ui.View<Msg>) {
+    let ground = v.style(ui.Style { bg: .Some(c_lane()), radius: R4, clip_children: true })
+    let edge = v.style(ui.Style { border_w: 1.0, border: .Some(c_clip_edge()), radius: R4 })
+    v.stack("clip", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(CLIP_H), style: ground }) { mut v =>
+        v.col("clip_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+            view_band(s.clone(), mut v)
+            strip_body(s, id, mut v)
+        }
+        v.rect("clip_edge", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(CLIP_H), style: edge })
+    }
+}

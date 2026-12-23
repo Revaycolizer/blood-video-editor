@@ -1,0 +1,48 @@
+namespace blood_video_editor
+
+// Trim maths (spec invariant: 0 <= in < out <= dur, out - in >= MIN_SPAN). tclip() lives in strip_tests.blood.
+
+fn is_span(t: Trim, i: u64, o: u64) -> bool { t.start() == i && t.end() == o }
+
+test "trim_construct_clamps" {
+    let t = Trim.full(tclip("/v/a.mp4", 1, 2, 320, 180, 3000))
+    assert is_span(t, 0, 3000)
+    // beyond the duration: out clamps to dur
+    assert is_span(Trim.make(0, 9999, 3000), 0, 3000)
+    // in past out: out wins, in backs off by MIN_SPAN (never below 0)
+    assert is_span(Trim.make(5000, 100, 3000), 0, 100)
+    assert is_span(Trim.make(5000, 3000, 3000), 2900, 3000)
+    // in == out is not a trim: still MIN_SPAN wide
+    assert is_span(Trim.make(1500, 1500, 3000), 1400, 1500)
+    // a duration shorter than MIN_SPAN: no underflow, in stays 0
+    assert is_span(Trim.make(5, 9, 50), 0, 9)
+}
+
+test "trim_min_span" {
+    assert MIN_SPAN == 100
+    let t = Trim.full(tclip("/v/a.mp4", 1, 2, 320, 180, 3000))
+    // in cannot reach out; out cannot reach in
+    assert is_span(t.move_in(5000, 3000), 2900, 3000)
+    assert is_span(t.move_out(0, 3000), 0, 100)
+    // handles stop MIN_SPAN apart in the middle too
+    let a = t.move_in(1000, 3000)
+    assert is_span(a, 1000, 3000)
+    assert is_span(a.move_out(1000, 3000), 1000, 1100)
+    assert is_span(a.move_out(1050, 3000), 1000, 1100)
+    assert is_span(a.move_in(2999, 3000), 2900, 3000)
+    // out never passes the duration, in never below 0
+    assert is_span(t.move_out(18446744073709551615, 3000), 0, 3000)
+    assert is_span(a.move_in(0, 3000), 0, 3000)
+}
+
+test "trim_x_to_ms_ratio" {
+    assert x_to_ms(0.5, 3000) == 1500
+    assert x_to_ms(0.0, 3000) == 0 && x_to_ms(1.0, 3000) == 3000
+    // a pointer outside the strip clamps
+    assert x_to_ms(-0.4, 3000) == 0 && x_to_ms(7.5, 3000) == 3000
+    assert x_to_ms(0.3333, 3000) == 1000
+    assert ms_to_ratio(1500, 3000) == 0.5
+    assert ms_to_ratio(0, 3000) == 0.0 && ms_to_ratio(9999, 3000) == 1.0
+    // an empty clip never divides by zero
+    assert ms_to_ratio(5, 0) == 0.0 && x_to_ms(0.5, 0) == 0
+}

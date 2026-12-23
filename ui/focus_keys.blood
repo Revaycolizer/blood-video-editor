@@ -1,0 +1,32 @@
+namespace blood_video_editor
+
+// App-owned keyboard focus (critique F1, F2): Tab and Shift+Tab are bound on the root, and while a ring shows, the
+// keys that act on it too. Root bindings run before the toolkit's own Tab, and lose to a handle's own on_key.
+
+fn nudge_root(which: Which, d: i64) -> Msg { Msg.Trim(TrimMsg.Nudge { which: which.clone(), delta_ms: d }) }
+
+/// Left/Right one frame, Shift one second, Home/End to the ends, on the handle or strip the ring is on.
+fn root_nudge_keys(which: Which, frame_ms: u64, mut v: ui.View<Msg>) {
+    let f = frame_ms.to_i64()
+    v.key(ui.KeyIn.Left, ui.Mods {}, nudge_root(which.clone(), 0 - f))
+    v.key(ui.KeyIn.Right, ui.Mods {}, nudge_root(which.clone(), f))
+    v.key(ui.KeyIn.Left, ui.Mods { shift: true }, nudge_root(which.clone(), 0 - 1000))
+    v.key(ui.KeyIn.Right, ui.Mods { shift: true }, nudge_root(which.clone(), 1000))
+    v.key(ui.KeyIn.Home, ui.Mods {}, nudge_root(which.clone(), 0 - 100_000_000))
+    v.key(ui.KeyIn.End, ui.Mods {}, nudge_root(which, 100_000_000))
+}
+
+pub fn view_focus_keys(s: AppState, mut v: ui.View<Msg>) {
+    v.key(ui.KeyIn.Tab, ui.Mods {}, Msg.Focus(FocusMsg.Next))
+    v.key(ui.KeyIn.Tab, ui.Mods { shift: true }, Msg.Focus(FocusMsg.Prev))
+    let r = match s.focus.ring.clone() { .Some(r) => r, .None => return }
+    match ring_which(r) {
+        .Some(w) => root_nudge_keys(w, s.trim.scrub.frame_ms, mut v)
+        .None => {
+            if ring_msg(s.clone()) is .Some(m) {
+                v.key(ui.KeyIn.Enter, ui.Mods {}, m.clone())
+                v.key(ui.KeyIn.Space, ui.Mods {}, m)
+            }
+        }
+    }
+}

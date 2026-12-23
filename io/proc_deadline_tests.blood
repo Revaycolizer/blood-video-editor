@@ -1,0 +1,80 @@
+namespace blood_video_editor
+
+// A child that never finishes must not freeze the UI thread: proc_run gives up after its budget, aborts the child
+// and reports code -1. A scripted child with 500 silent chunks is "hung" (it never reports done in the budget).
+
+fn hung() -> Vec<str> {
+    let v: Vec<str> = []
+    let i: u64 = 0
+    while i < 500 {
+        v.push("")
+        i = i + 1
+    }
+    v
+}
+
+test "proc_run_gives_up_on_a_hung_child" {
+    provide { Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        Table.script(mut t, hung(), 0)
+        // budget 100 ms at 20 ms per poll: 5 polls, then abort
+        let o = proc_run_for(mut t, ["ffprobe"], 100)
+        assert o.code == -1 && o.text == ""
+        assert Proc.try_wait(mut t, Handle { id: 0 }) == Option.Some(-1)
+        // the default budget is PROBE_MS: 150 polls, still under the 500 scripted chunks
+        Table.script(mut t, hung(), 0)
+        let d = proc_run(mut t, ["ffprobe"])
+        assert d.code == -1 && PROBE_MS == 3000
+        // a child that finishes inside the budget is untouched
+        Table.script(mut t, ["a\n", "b\n"], 4)
+        let ok = proc_run_for(mut t, ["x"], 100)
+        assert ok.code == 4 && ok.text == "a\nb\n"
+        Table.close(move t)
+    }
+}
+
+test "probe_clip_timeout_is_a_clean_error" {
+    provide { Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let t = Table.new()
+        Table.script(mut t, hung(), 0)
+        let r: i32 = try { probe_clip(mut t, "/a.mp4")?; 0 } catch { AppError.ProbeTimeout => 1, _ => 2 }
+        assert r == 1 && user_text(AppError.ProbeTimeout) == "reading the file timed out"
+        Table.close(move t)
+    }
+}
+
+test "export_start_survives_a_hung_keyframe_probe" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        let t = Table.new()
+        Table.script(mut t, hung(), 0)
+        let j = export_start(mut t, tclip("/v/a.mp4", 100, 200, 320, 180, 3000), Trim.make(1000, 2000, 3000))
+        // no keyframe list: the plan falls back to re-encode, and the ffmpeg child is still spawned once
+        assert j.plan.mode == ExportMode.Reencode && j.plan.reason == "no keyframe list"
+        assert Table.spawn_count(t) == 2
+        Table.close(move t)
+    }
+}
+
+test "live_proc_run_kills_a_stalled_child" {
+    provide { Proc.Live, std.sys.Host } {
+        let t = Table.new()
+        let t0 = std.sys.Clock.now()
+        let o = proc_run_for(mut t, ["/bin/sleep", "30"], 200)
+        let ms = (std.sys.Clock.now() - t0) / 1_000_000
+        assert o.code == -1
+        assert ms >= 150 && ms < 2000
+        Table.close(move t)
+    }
+}
+
+test "live_poll_waits_for_exit_when_stdout_closes_early" {
+    provide { Proc.Live, std.sys.Host } {
+        // stdout is closed at once but the child lives 300 ms: every poll must still wait its 20 ms, so the
+        // 3000 ms budget (150 polls) is not burnt in microseconds and the child is not killed as "hung"
+        let t = Table.new()
+        let o = proc_run(mut t, ["/bin/sh", "-c", "exec >&-; sleep 0.3; exit 7"])
+        assert o.code == 7
+        Table.close(move t)
+    }
+}

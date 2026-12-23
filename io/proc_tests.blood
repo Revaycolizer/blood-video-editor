@@ -1,0 +1,64 @@
+namespace blood_video_editor
+
+// Fake layers script children through the table; one test spawns the real /bin/echo.
+
+test "fake_scripted_exit" {
+    provide { Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        Table.script(mut t, ["a\n", "b\n"], 3)
+        let h = Proc.spawn(mut t, ["x"])
+        assert Proc.try_wait(mut t, h) == .None
+        assert Proc.poll(mut t, h, 0).text == "a\n"
+        assert Proc.poll(mut t, h, 0).text == "b\n"
+        assert Proc.try_wait(mut t, h) == .None
+        assert Proc.poll(mut t, h, 0).done
+        assert Proc.try_wait(mut t, h) == .Some(3)
+        let o = proc_run(mut t, ["y"])
+        assert o.code == 0 && o.text == ""
+        Table.close(move t)
+    }
+}
+
+test "fake_counts_spawns" {
+    provide { Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        assert Table.spawn_count(t) == 0
+        let h = Proc.spawn(mut t, ["x"])
+        let o = proc_run(mut t, ["y"])
+        assert Table.spawn_count(t) == 2
+        Proc.abort(mut t, h)
+        assert Proc.try_wait(mut t, h) == .Some(-1)
+        assert o.code == 0
+        Table.close(move t)
+    }
+}
+
+test "fake_out_of_order_reads" {
+    provide { Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        Table.script(mut t, ["one\n"], 1)
+        Table.script(mut t, ["two\n"], 2)
+        let a = Proc.spawn(mut t, ["a"])
+        let b = Proc.spawn(mut t, ["b"])
+        assert Proc.poll(mut t, b, 0).text == "two\n"
+        assert Proc.poll(mut t, a, 0).text == "one\n"
+        assert Proc.poll(mut t, b, 0).done
+        assert Proc.try_wait(mut t, a) == .None
+        assert Proc.poll(mut t, a, 0).done
+        assert Proc.try_wait(mut t, a) == .Some(1)
+        assert Proc.try_wait(mut t, b) == .Some(2)
+        Table.close(move t)
+    }
+}
+
+test "live_run_echo" {
+    provide { Proc.Live, std.sys.Host } {
+        let t = Table.new()
+        let o = proc_run(mut t, ["/bin/echo", "hi"])
+        assert o.text == "hi\n"
+        assert o.code == 0
+        let bad = proc_run(mut t, ["/nonexistent/prog"])
+        assert bad.code == 127
+        Table.close(move t)
+    }
+}

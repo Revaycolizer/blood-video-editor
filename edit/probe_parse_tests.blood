@@ -1,0 +1,51 @@
+namespace blood_video_editor
+
+// Real `ffprobe -show_entries ... -of json` output of the 3 s test clip (t.mp4).
+fn good_json() -> str {
+    "{\"programs\":[],\"streams\":[{\"codec_name\":\"h264\",\"codec_type\":\"video\",\"width\":320,\"height\":180,\"r_frame_rate\":\"15/1\"}],\"format\":{\"duration\":\"3.000000\"}}"
+}
+
+fn code_of(r: Result<Clip, AppError>) -> str {
+    match r {
+        .Ok(c) => "ok"
+        .Err(e) => user_text(e)
+    }
+}
+
+test "probe_parse_good" {
+    let c = parse_probe(good_json(), "/v/t.mp4", 9000, 77)?
+    assert c.duration_ms == 3000
+    assert c.width == 320
+    assert c.height == 180
+    assert c.fps_num == 15
+    assert c.fps_den == 1
+    assert c.vcodec == "h264"
+    assert !c.has_audio
+    assert c.path == "/v/t.mp4"
+    assert c.size == 9000
+    assert c.mtime == 77
+    // second document in the same test (count stays at the plan's 14): audio first, NTSC rate, rounding
+    let j = "{\"streams\":[{\"codec_type\":\"audio\",\"codec_name\":\"aac\"},{\"codec_name\":\"h264\",\"codec_type\":\"video\",\"width\":64,\"height\":48,\"r_frame_rate\":\"30000/1001\"}],\"format\":{\"duration\":\"1.2346\"}}"
+    let c = parse_probe(j, "a", 1, 2)?
+    assert c.has_audio
+    assert c.duration_ms == 1235
+    assert c.fps_num == 30000
+    assert c.fps_den == 1001
+}
+
+test "probe_parse_no_video_stream" {
+    let j = "{\"streams\":[{\"codec_type\":\"audio\",\"codec_name\":\"aac\"}],\"format\":{\"duration\":\"3.0\"}}"
+    assert code_of(try parse_probe(j, "a", 1, 2)) == user_text(.NoVideoTrack)
+}
+
+test "probe_parse_missing_duration" {
+    let j = "{\"streams\":[{\"codec_name\":\"h264\",\"codec_type\":\"video\",\"width\":320,\"height\":180,\"r_frame_rate\":\"15/1\"}],\"format\":{}}"
+    assert code_of(try parse_probe(j, "a", 1, 2)) == user_text(.BadDuration)
+    let z = "{\"streams\":[{\"codec_name\":\"h264\",\"codec_type\":\"video\",\"width\":320,\"height\":180,\"r_frame_rate\":\"15/1\"}],\"format\":{\"duration\":\"0.000000\"}}"
+    assert code_of(try parse_probe(z, "a", 1, 2)) == user_text(.BadDuration)
+}
+
+test "probe_parse_bad_json" {
+    assert code_of(try parse_probe("not json", "a", 1, 2)) == user_text(.CannotRead)
+    assert code_of(try parse_probe("", "a", 1, 2)) == user_text(.CannotRead)
+}

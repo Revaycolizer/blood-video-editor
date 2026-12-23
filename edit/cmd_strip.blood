@@ -1,0 +1,11 @@
+namespace blood_video_editor
+
+/// One ffmpeg call: n frames at i*dur/n (fps=n/dur as an exact ratio), scaled to the tile height, tiled
+/// into one row, one raw rgba image to `out` (the `.part` file). Argument list only, never a shell string.
+pub fn strip_argv(clip: Clip, strip: Strip, out: str) -> Vec<str> {
+    let vf = "fps=${strip.n.to_u64() * 1000}/${clip.duration_ms},scale=-2:${strip.tile_h},tile=${strip.n}x1:padding=0:color=black"
+    [
+        ffmpeg_path(), "-nostdin", "-v", "error", "-y", "-i", safe_path(clip.path),
+        "-vf", vf, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgba", out.clone(),
+    ]
+}

@@ -1,0 +1,37 @@
+namespace blood_video_editor
+
+/// One effect. A probe is one ffprobe through Proc and its result comes back as the next message; a clip that
+/// probed fine also starts its strip job.
+pub fn run_effect(mut a: App, e: Effect, mut more: Vec<Msg>) needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs } {
+    match e {
+        .PickFile => {
+            if a.lp.dialog.is_none() { a.lp.dialog = .Some(Dialog.start(mut a.lp.table)) }
+        }
+        .Probe(path) => {
+            let m = try { OpenMsg.Probed(probe_clip(mut a.lp.table, path.clone())?) } catch { err => OpenMsg.ProbeFailed(err) }
+            more.push(Msg.Open(m.clone()))
+            match m {
+                .Probed(c) => strip_begin(mut a, c, mut more)
+                _ => {}
+            }
+        }
+        .ShowError(_) => {}
+    }
+}
+
+/// Reads the open dialog without blocking; its answer becomes an Open message.
+pub fn poll_dialog(mut a: App, mut more: Vec<Msg>) needs { Dialog, Proc } {
+    let slot = std.mem.replace(mut a.lp.dialog, .None)
+    match slot {
+        .None => {}
+        .Some(p) => {
+            let r = Dialog.poll(mut a.lp.table, mut p)
+            match r {
+                .Waiting => { a.lp.dialog = .Some(p) }
+                .Picked(path) => more.push(Msg.Open(OpenMsg.Picked(path)))
+                .Cancelled => more.push(Msg.Open(OpenMsg.Cancelled))
+                .Missing => more.push(Msg.Open(OpenMsg.Missing))
+            }
+        }
+    }
+}

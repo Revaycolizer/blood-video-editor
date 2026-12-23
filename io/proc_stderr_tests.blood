@@ -1,0 +1,34 @@
+namespace blood_video_editor
+
+// stderr rides beside stdout: stdout stays the progress/answer stream, stderr is kept (bounded) per child.
+
+test "fake_scripted_stderr" {
+    provide { Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        Table.script(mut t, ["out\n"], 2)
+        Table.script_err(mut t, "boom\n")
+        let h = Proc.spawn(mut t, ["x"])
+        assert Proc.stderr(mut t, h) == ""
+        let o = proc_run(mut t, ["y"])
+        assert o.text == "" && o.code == 0
+        assert Proc.poll(mut t, h, 0).text == "out\n"
+        assert Proc.poll(mut t, h, 0).done && Proc.stderr(mut t, h) == "boom\n"
+        // a child without a script has no stderr
+        assert Proc.stderr(mut t, Handle { id: 1 }) == ""
+        Table.close(move t)
+    }
+}
+
+test "live_stderr_is_captured_and_stdout_is_intact" {
+    provide { Proc.Live, std.sys.Host } {
+        let t = Table.new()
+        let o = proc_run(mut t, ["/bin/sh", "-c", "echo out_time_ms=5000; echo oops: no space >&2; exit 3"])
+        assert o.text == "out_time_ms=5000\n" && o.code == 3
+        assert Proc.stderr(mut t, Handle { id: 0 }) == "oops: no space\n"
+        // a chatty stderr (200 KB) neither blocks the child nor grows without bound
+        let big = proc_run(mut t, ["/bin/sh", "-c", "i=0; while [ $$i -lt 4000 ]; do echo 0123456789012345678901234567890123456789012345678 >&2; i=$$((i+1)); done; echo last >&2"])
+        let e = Proc.stderr(mut t, Handle { id: 1 })
+        assert big.code == 0 && e.len() <= 4096 && e.ends_with("last\n")
+        Table.close(move t)
+    }
+}

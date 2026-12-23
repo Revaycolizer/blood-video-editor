@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+test "path_fit_tilde" {
+    assert tilde_path("/h/u/Videos", "/h/u") == "~/Videos" && tilde_path("/h/u", "/h/u") == "~"
+    assert tilde_path("/h/u/Videos", "/h/u/") == "~/Videos"
+    // outside home, a sibling that only shares the prefix, empty and root home: unchanged
+    assert tilde_path("/mnt/usb/a", "/h/u") == "/mnt/usb/a" && tilde_path("/h/user2/a", "/h/u") == "/h/user2/a"
+    assert tilde_path("/h/u/a", "") == "/h/u/a" && tilde_path("/h/u/a", "/") == "/h/u/a"
+}
+
+test "path_fit_middle_keeps_first_and_last" {
+    assert mid_ellipsis("~/Videos", 20) == "~/Videos" && mid_ellipsis("~", 3) == "~"
+    assert mid_ellipsis("~/Videos/trips/2026/summer/clips", 20) == "~/.../summer/clips"
+    assert mid_ellipsis("~/Videos/trips/2026/summer/clips", 14) == "~/.../clips"
+    assert mid_ellipsis("/mnt/usb/shoots/day1/raw", 17) == "/mnt/.../day1/raw"
+    assert mid_ellipsis("/mnt/usb/shoots/day1/raw", 12) == "/mnt/.../raw"
+}
+
+test "path_fit_never_wider_than_max" {
+    let paths = ["~/Videos/trips/2026/summer/clips", "/mnt/usb/shoots/day1/raw", "~/aVeryLongFolderNameThatKeepsGoing/x",
+        "/a/b/c/d/e/f/g/h", "~/Vidéos/été/clips/très-long-nom-de-dossier", "/abcdefghijklmnopqrstuvwxyz", "~/a/b"]
+    for p in paths {
+        for m in 1..40 { assert nchars(mid_ellipsis(p.clone(), m)) <= m }
+    }
+    // a segment longer than the room is cut in its middle, the first segment stays
+    let r = mid_ellipsis("~/aVeryLongFolderNameThatKeepsGoing/x/yyyyyyyyyyyyyyyyyyyy", 16)
+    assert r.starts_with("~/.../") && nchars(r) == 16
+    assert cut_mid("abcdefghij", 7) == "ab...ij" && cut_mid("abc", 5) == "abc" && cut_mid("abcdefghij", 2) == "ab"
+}
+
+test "path_fit_show_dir" {
+    assert show_dir("/h/u/Videos", "/h/u", 28) == "~/Videos"
+    assert show_dir("/h/u/Videos/trips/2026/summer/clips", "/h/u", 20) == "~/.../summer/clips"
+    assert show_dir("/mnt/usb/shoots", "/h/u", 28) == "/mnt/usb/shoots" && show_dir(".", "/h/u", 28) == "."
+}

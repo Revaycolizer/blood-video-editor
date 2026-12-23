@@ -1,0 +1,23 @@
+namespace blood_video_editor
+
+// The only place that names an executable or the cache base (O9). Pure except default_cache_base.
+pub fn ffmpeg_path() -> str { "/usr/bin/ffmpeg" }
+pub fn ffprobe_path() -> str { "/usr/bin/ffprobe" }
+pub fn zenity_path() -> str { "/usr/bin/zenity" }
+pub fn xdg_open_path() -> str { "/usr/bin/xdg-open" }
+
+/// `<base>/blood-video-editor`; the base is given, never read here.
+pub fn cache_dir(base: str) -> str {
+    std.path.join(base, "blood-video-editor")
+}
+
+/// `$XDG_CACHE_HOME`, else `$HOME/.cache`, else `.cache`. main.blood overrides it with BVE_CACHE_DIR.
+pub fn default_cache_base() -> str needs { std.sys.Env } {
+    if std.sys.Env.var("XDG_CACHE_HOME") is .Some(x) {
+        if x.len() > 0 { return x }
+    }
+    if std.sys.Env.var("HOME") is .Some(h) {
+        if h.len() > 0 { return std.path.join(h, ".cache") }
+    }
+    ".cache"
+}

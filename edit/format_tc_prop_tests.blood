@@ -1,0 +1,21 @@
+namespace blood_video_editor
+
+// Property: HH:MM:SS:FF at any whole frame rate up to 99 (a 100+ fps base needs three digits) has 11 characters, frames below the base, and reads back to the
+// frame number `frame_index` gives.
+
+fn digits(s: str) -> u64 { try { std.num.parse_u64(s)? } catch { _ => 999_999 } }
+
+test "format_tc_property_reads_back" {
+    verify.property(seed: 7, trials: 300) { mut t =>
+        let n = t.uint_span(1, 99).to_u32()
+        let ms = t.uint_span(0, 359_999_000)
+        let tc = fmt_tc(ms, n, 1)
+        let base = fps_base(n, 1)
+        let total = (digits(tc[0..2]) * 3600 + digits(tc[3..5]) * 60 + digits(tc[6..8])) * base + digits(tc[9..11])
+        tc.len() == 11 && digits(tc[9..11]) < base && total == frame_index(ms, n, 1)
+    }
+}
+
+test "format_tc_short_drops_zero_hours" {
+    assert fmt_tc_short(19_800, 24, 1) == "00:19:19" && fmt_tc_short(3_661_000, 25, 1) == "01:01:01:00"
+}

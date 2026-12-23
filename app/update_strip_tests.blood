@@ -1,0 +1,56 @@
+namespace blood_video_editor
+
+// A probed clip starts its strip job: Proc.Fake (the ffmpeg child is scripted, its `.part` file is seeded), the cache
+// on MemFs under a test base, Env and Stdio in memory so the BVE_TIMING line can be read back.
+
+fn json() -> str {
+    "{\"streams\":[{\"codec_type\":\"video\",\"codec_name\":\"h264\",\"width\":320,\"height\":180,\"r_frame_rate\":\"15/1\"}],\"format\":{\"duration\":\"3.000000\"}}"
+}
+
+fn tick1(mut a: App) -> u64 needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut a, Msg.Tick, mut cmds)
+    cmds.len()
+}
+
+fn strip_is(s: StripState, want: u64) -> bool {
+    match s { .Idle => want == 0, .Loading => want == 1, .Ready(_) => want == 2, .Failed => want == 3 }
+}
+
+fn seed_part(part: str, dir: str, n: u64) needs { std.sys.Fs } {
+    let _ = try { std.sys.Fs.make_dir_all(dir)?; std.sys.Fs.write(part, std.bytes.Bytes.into_vec(std.bytes.Bytes.zeroed(n)))? } catch { _ => () }
+}
+
+fn has(p: str) -> bool needs { std.sys.Fs } { try { std.sys.Fs.exists(p)? } catch { _ => false } }
+
+fn stderr_has(w: str) -> bool needs { std.sys.Stdio.CaptureControl } {
+    try { std.sys.Stdio.Capture.stderr_text()?.contains(w) } catch { _ => false }
+}
+
+test "update_probed_starts_strip" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        std.sys.Env.Test.set("BVE_TIMING", "1")
+        std.sys.write_text("/a.mp4", "xyz")?
+        let base = "/scratch/cache"
+        let a = App.new()
+        a.lp.base = base.clone()
+        Table.script(mut a.lp.table, [json()], 0)
+        Table.script(mut a.lp.table, [], 0)
+        let c0 = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Open(OpenMsg.Picked("/a.mp4")), mut c0)
+        // the probe ran, then the strip's ONE ffmpeg child and the frame-0 one (F4) started; the strip is Loading and a timer is armed
+        assert Table.spawn_count(a.lp.table) == 3 && a.lp.job.is_some() && a.lp.tick_armed
+        assert a.st.open.phase == Phase.Ready && strip_is(a.st.strip.clone(), 1) && c0.len() == 1
+        let clip = match a.st.open.clip.clone() { .Some(c) => c, .None => tclip("/none", 0, 0, 1, 1, 1) }
+        let st = Strip.for_clip(clip.clone(), STRIP_W)
+        let dest = cache_file(clip.clone(), st.clone(), base)
+        seed_part("${dest}.part", cache_dir(base), strip_len(st.clone()))
+        let n: u64 = 0
+        while n < 6 && !strip_is(a.st.strip.clone(), 2) { let _ = tick1(mut a); n = n + 1 }
+        assert strip_is(a.st.strip.clone(), 2) && a.lp.job.is_none() && a.lp.im.pending.is_some()
+        assert has(dest) && !has("${dest}.part")
+        assert stderr_has("strip_ms=")
+        assert Table.spawn_count(a.lp.table) == 3 && !moving(a.st, 0)
+        App.close(move a)
+    }
+}

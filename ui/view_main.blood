@@ -1,0 +1,36 @@
+namespace blood_video_editor
+
+/// Header, then the grid on 4 px gutters: Details | Player | Export (408 high), the Timeline under them (220).
+fn view_grid(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: GUT, pad: ui.Insets.all(GUT) }
+    v.col("grid", box) { mut v =>
+        v.row("panels", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(ROW_H), gap: GUT }) { mut v =>
+            view_details(s.clone(), mut v)
+            view_player(s.clone(), still, mut v)
+            view_export_panel(s.clone(), mut v)
+        }
+        view_trim(s, img, mut v)
+    }
+}
+
+fn view_body(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
+    let ground = v.style(ui.Style { bg: .Some(c_gutter()) })
+    v.col("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, style: ground }) { mut v =>
+        view_header(s.clone(), mut v)
+        view_grid(s, mut v, img, still)
+    }
+}
+
+/// The window without a still (tests, header-only draws).
+pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId) {
+    view_main_still(s, mut v, th, img, ui.ImageId.none())
+}
+
+/// The whole window: one flat column on the darkest grey ground (seen only in the gutters), the header and the grid
+/// above it. `img` is the uploaded strip and `still` the uploaded preview frame (none until the Draw arm has uploaded
+/// them). No animation and no root input hook: nothing here asks for a frame.
+pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId, still: ui.ImageId) {
+    view_body(s.clone(), mut v, img, still)
+    mark_keys(s.clone(), mut v)
+    view_focus_keys(s, mut v)
+}

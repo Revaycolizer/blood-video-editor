@@ -1,0 +1,77 @@
+namespace blood_video_editor
+
+// Pure: ExportMsg through step(). tclip() lives in strip_tests.blood.
+
+fn mx_ready() -> AppState {
+    let c = tclip("/v/a.mp4", 1, 2, 320, 180, 3000)
+    let (s, _) = step(AppState.new(), Msg.Open(OpenMsg.Probed(c.clone())), 0)
+    let (s2, _) = step(s, Msg.Trim(TrimMsg.Clip(c)), 0)
+    s2
+}
+
+fn mx(move s: AppState, m: ExportMsg) -> (AppState, Vec<Effect>) { step(move s, Msg.Export(m.clone()), 0) }
+
+fn mx_kind(e: ExportState) -> str {
+    match e {
+        .Idle => "idle"
+        .Exporting(r) => "exporting ${r.pct} ${r.label}"
+        .Done(name, note) => if note == "" { "done ${name}" } else { "done ${name} (${note})" }
+        .Failed(why, _) => "failed ${why}"
+    }
+}
+
+test "model_export_phases" {
+    // no clip: Start does nothing
+    let (n, _) = mx(AppState.new(), ExportMsg.Start)
+    assert mx_kind(n.export) == "idle"
+    let (s, fx) = mx(mx_ready(), ExportMsg.Start)
+    assert mx_kind(s.export.clone()) == "exporting 0 " && fx.len() == 0
+    let (s, _) = mx(s, ExportMsg.Planned("re-encode: in 500 ms is 500 ms after keyframe 0"))
+    let (s, _) = mx(s, ExportMsg.Progress(40))
+    let (s, _) = mx(s, ExportMsg.Progress(20))
+    assert mx_kind(s.export.clone()) == "exporting 40 re-encode: in 500 ms is 500 ms after keyframe 0"
+    let (s, _) = mx(s, ExportMsg.Progress(250))
+    assert s.export.pct() == 100
+    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4", ""))
+    assert mx_kind(s.export.clone()) == "done /v/a-trim.mp4"
+    // retry after a failure; the failure carries its reason and shows in the status line
+    let (s, _) = mx(s, ExportMsg.Start)
+    let (s, fx) = mx(s, ExportMsg.Failed(AppError.ExportFailed("ffmpeg exit 1")))
+    assert mx_kind(s.export.clone()) == "failed export failed: ffmpeg exit 1"
+    assert fx.len() == 1 && fx[0] == Effect.ShowError("export failed: ffmpeg exit 1")
+    // cancel returns to idle with the message; a late reply from the dead job is ignored
+    let (s, _) = mx(s, ExportMsg.Start)
+    let (s, fx) = mx(s, ExportMsg.Cancel)
+    assert mx_kind(s.export.clone()) == "idle" && fx[0] == Effect.ShowError("export cancelled")
+    let (s, _) = mx(s, ExportMsg.Finished("/v/late.mp4", ""))
+    let (s, _) = mx(s, ExportMsg.Progress(70))
+    assert mx_kind(s.export) == "idle"
+}
+
+test "model_moving_true_exporting" {
+    let s = mx_ready()
+    assert !moving(s.clone(), 0)
+    let (s, _) = mx(s, ExportMsg.Start)
+    assert moving(s.clone(), 0)
+    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4", ""))
+    assert !moving(s.clone(), 0)
+    let (s, _) = mx(s, ExportMsg.Start)
+    let (s, _) = mx(s, ExportMsg.Failed(AppError.DiskFull))
+    assert !moving(s, 0)
+}
+
+test "model_open_disabled_while_exporting" {
+    let (s, _) = mx(mx_ready(), ExportMsg.Start)
+    let (s, fx) = step(s, Msg.Open(OpenMsg.Open), 0)
+    assert fx.len() == 0
+    let (s, fx) = step(s, Msg.Open(OpenMsg.Picked("/v/b.mp4")), 0)
+    assert fx.len() == 0 && s.open.phase == Phase.Ready
+    // handles do not move
+    let (s, _) = step(s, Msg.Trim(TrimMsg.DragStart(Which.In)), 0)
+    let (s, _) = step(s, Msg.Trim(TrimMsg.Nudge { which: Which.Out, delta_ms: -500 }), 0)
+    assert !s.trim.is_dragging() && span(s.clone()) == (0, 3000)
+    // after cancel the same message works again
+    let (s, _) = mx(s, ExportMsg.Cancel)
+    let (s, fx) = step(s, Msg.Open(OpenMsg.Open), 0)
+    assert fx.len() == 1 && fx[0] == Effect.PickFile
+}

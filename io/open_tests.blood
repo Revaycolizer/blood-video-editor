@@ -1,0 +1,67 @@
+namespace blood_video_editor
+
+// Open flow with fakes: Dialog.Zenity over a scripted Proc, ffprobe scripted, the file on MemFs.
+
+fn ok_json() -> str {
+    "{\"streams\":[{\"codec_type\":\"video\",\"codec_name\":\"h264\",\"width\":320,\"height\":180,\"r_frame_rate\":\"15/1\"},{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"3.000000\"}}"
+}
+
+/// Poll a dialog until it stops waiting (bounded).
+fn settle(mut t: Table, mut p: Pending) -> Poll needs { Dialog, Proc } {
+    let n: u64 = 0
+    while n < 50 {
+        let r = Dialog.poll(mut t, mut p)
+        if !(r is .Waiting) { return r }
+        n = n + 1
+    }
+    .Waiting
+}
+
+test "open_ok" {
+    provide { Dialog.Zenity, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let t = Table.new()
+        fake_dialog_fixed(mut t, "/a.mp4")
+        let p = Dialog.start(mut t)
+        let picked = settle(mut t, mut p)
+        assert picked == .Picked("/a.mp4")
+        Table.script(mut t, [ok_json()], 0)
+        let got: Option<Clip> = try { .Some(probe_clip(mut t, "/a.mp4")?) } catch { _ => .None }
+        Table.close(move t)
+        let c = got.get()?
+        assert c.path == "/a.mp4" && c.size == 3
+        assert c.duration_ms == 3000 && c.width == 320 && c.has_audio
+    }
+}
+
+test "open_one_ffprobe_spawn_per_open" {
+    provide { Dialog.Zenity, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let t = Table.new()
+        Table.script(mut t, [ok_json()], 0)
+        let got: Option<Clip> = try { .Some(probe_clip(mut t, "/a.mp4")?) } catch { _ => .None }
+        assert Table.spawn_count(t) == 1
+        Table.close(move t)
+        assert got.is_some()
+    }
+}
+
+test "open_zenity_cancel_is_silent" {
+    provide { Dialog.Zenity, Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        fake_dialog_cancel(mut t)
+        let p = Dialog.start(mut t)
+        assert settle(mut t, mut p) == .Cancelled
+        Table.close(move t)
+    }
+}
+
+test "open_zenity_missing_exit127" {
+    provide { Dialog.Zenity, Proc.Fake, std.sys.Process.Test } {
+        let t = Table.new()
+        Table.script(mut t, [], 127)
+        let p = Dialog.start(mut t)
+        assert settle(mut t, mut p) == .Missing
+        Table.close(move t)
+    }
+}

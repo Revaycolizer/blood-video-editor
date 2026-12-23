@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+// Timeline geometry (mockup.png, panel 1112x220 at window 4,456). The zone is the panel body under the caption
+// (window y 485): ruler, lanes, clip, selection and playhead are layers of one stack in these coordinates.
+pub const ZONE_W: f32 = 1112.0
+pub const ZONE_H: f32 = 127.0
+/// The track (ruler and clip) starts 64 px into the zone, window x 68, and is 1040 wide.
+pub const TRACK_X: f32 = 64.0
+pub const TRACK_W: f32 = 1040.0
+pub const TRACK_LEFT: f32 = 68.0
+pub const RULER_Y: f32 = 3.0
+pub const RULER_H: f32 = 24.0
+pub const CLIP_Y: f32 = 31.0
+pub const CLIP_H: f32 = 80.0
+pub const BAND_H: f32 = 16.0
+pub const STRIP_Y: f32 = 47.0
+pub const SEL_Y: f32 = 43.0
+pub const SEL_H: f32 = 72.0
+pub const HANDLE_W: f32 = 6.0
+pub const HIT_W: f32 = 28.0
+/// Two handles stay one hit width apart, so their hit nodes never overlap.
+pub const GAP_PX: f32 = 28.0
+
+pub fn x_of(ms: u64, dur: u64) -> f32 { ms_to_ratio(ms, dur).to_f32() * TRACK_W }
+
+/// The In handle sits just left of the In edge, the Out handle just right of the Out edge (zone x of its left side);
+/// both stay inside the clip at the range ends (the hit node still sits on the edge).
+pub fn in_vis_x(xi: f32) -> f32 {
+    let x = TRACK_X + xi - HANDLE_W
+    if x < TRACK_X { TRACK_X } else { x }
+}
+pub fn out_vis_x(xo: f32) -> f32 {
+    let x = TRACK_X + xo
+    if x > TRACK_X + TRACK_W - HANDLE_W { TRACK_X + TRACK_W - HANDLE_W } else { x }
+}

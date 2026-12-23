@@ -1,0 +1,76 @@
+namespace blood_video_editor
+
+/// One export in progress: percent reached (0..100) and the mode label once planned ("copy" or "re-encode: why").
+pub struct ExportRun { pub pct: u64, pub label: str }
+
+/// Idle until the Export button; Exporting while the job runs (a timer is wanted); Done(name, note) and Failed(why)
+/// stay until Start (Retry) or Dismiss. Failed keeps the percent reached (the bar stays there).
+pub enum ExportState { Idle, Exporting(ExportRun), Done(str, str), Failed(str, u64) }
+
+pub enum ExportMsg {
+    Start,
+    Planned(str),
+    Progress(u64),
+    Finished(str, str),
+    Failed(AppError),
+    Cancel,
+    Dismiss,
+    Reveal,
+}
+
+pub fn ExportState.pct(s: ExportState) -> u64 { match s { .Exporting(r) => r.pct, _ => 0 } }
+
+pub fn moving_export(s: ExportState) -> bool { match s { .Exporting(_) => true, _ => false } }
+
+/// While exporting, Open, every press that starts a drag (handles, strip) do not react.
+/// DragEnd and DragCancel are never blocked: a drag must always be able to end (none can stick after the export).
+pub fn export_blocks(s: ExportState, m: Msg) -> bool {
+    if !moving_export(s) { return false }
+    match m {
+        .Open(OpenMsg.Open) => true
+        .Open(OpenMsg.Picked(_)) => true
+        .Trim(TrimMsg.HeadStart(_)) => true
+        .Trim(TrimMsg.DragStart(_)) => true
+        .Trim(TrimMsg.DragMove(_)) => true
+        .Trim(TrimMsg.Nudge { which: _, delta_ms: _ }) => true
+        .Trim(TrimMsg.MarkIn) => true
+        .Trim(TrimMsg.MarkOut) => true
+        _ => false
+    }
+}
+
+/// `ready`: a clip is open, not probing, no drag, and the trim is at least MIN_SPAN (the Export button's rule).
+/// Replies from a job that is no longer running (after Cancel) change nothing.
+pub fn step_export(s: ExportState, m: ExportMsg, ready: bool) -> (ExportState, Vec<Effect>) {
+    match m {
+        .Start => if ready && !moving_export(s.clone()) { (ExportState.Exporting(ExportRun { pct: 0, label: "" }), []) } else { (s.clone(), []) }
+        .Cancel => if moving_export(s.clone()) { (ExportState.Idle, [Effect.ShowError(user_text(AppError.Cancelled))]) } else { (s.clone(), []) }
+        .Dismiss => if moving_export(s.clone()) { (s.clone(), []) } else { (ExportState.Idle, []) }
+        _ => match s.clone() {
+            .Exporting(r) => step_running(r, m)
+            _ => (s.clone(), [])
+        }
+    }
+}
+
+fn step_running(r: ExportRun, m: ExportMsg) -> (ExportState, Vec<Effect>) {
+    match m {
+        .Planned(label) => (ExportState.Exporting(ExportRun { pct: r.pct, label: label.clone() }), [])
+        .Progress(p) => {
+            let q = if p > 100 { 100 } else { p }
+            (ExportState.Exporting(ExportRun { pct: if q > r.pct { q } else { r.pct }, label: r.label.clone() }), [])
+        }
+        .Finished(name, note) => (ExportState.Done(name.clone(), note.clone()), [])
+        .Failed(e) => {
+            let why = user_text(e)
+            (ExportState.Failed(why.clone(), r.pct), [Effect.ShowError(why)])
+        }
+        _ => (ExportState.Exporting(r.clone()), [])
+    }
+}
+
+/// The Export button's rule: a probed clip, not mid-drag, kept span at least MIN_SPAN.
+pub fn export_ready(o: OpenState, t: TrimState) -> bool {
+    if !(o.phase == Phase.Ready) || t.is_dragging() { return false }
+    match t.trim.clone() { .Some(tr) => tr.end() - tr.start() >= MIN_SPAN, .None => false }
+}

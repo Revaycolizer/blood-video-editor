@@ -1,0 +1,91 @@
+namespace blood_video_editor
+
+pub fn TrimState.is_dragging(s: TrimState) -> bool { s.drag.is_some() }
+
+/// The loop's side: hand out the pending frame request once, and the pending abort once.
+pub fn TrimState.take_fire(mut s: TrimState) -> Option<Fire> { std.mem.replace(mut s.fire, .None) }
+
+pub fn TrimState.take_abort(mut s: TrimState) -> bool {
+    let a = s.abort_old
+    s.abort_old = false
+    a
+}
+
+/// A drag or a frame job in flight needs the loop timer.
+pub fn moving_trim(s: TrimState) -> bool { s.drag.is_some() || s.scrub.inflight.is_some() }
+
+fn handle_ms(s: TrimState, w: Which) -> u64 {
+    match s.trim.clone() {
+        .Some(t) => match w { .In => t.start(), .Out => t.end(), .Head => s.scrub.want_ms },
+        .None => 0
+    }
+}
+
+/// Move `w` to `ms` (clamped); returns where it really landed, which the preview follows.
+fn put(mut s: TrimState, w: Which, ms: u64) -> u64 {
+    let t = match s.trim.clone() { .Some(t) => t, .None => return 0 }
+    match w {
+        .In => s.trim = .Some(t.move_in(ms, s.dur))
+        .Out => s.trim = .Some(t.move_out(ms, s.dur))
+        .Head => {}
+    }
+    let landed = if w == Which.Head { if ms > s.dur { s.dur } else { ms } } else { handle_ms(s.clone(), w) }
+    s.scrub.moved(landed)
+    landed
+}
+
+/// Key I or O: the In or Out handle goes to the playhead (clamped like a drag); the playhead and the still stay.
+fn mark(mut s: TrimState, w: Which) {
+    let t = match s.trim.clone() { .Some(t) => t, .None => return }
+    if s.drag.is_some() { return }
+    let ms = s.scrub.want_ms
+    s.trim = .Some(if w == Which.In { t.move_in(ms, s.dur) } else { t.move_out(ms, s.dur) })
+}
+
+pub fn step_trim(move s: TrimState, move m: TrimMsg, now_ms: u64) -> (TrimState, Vec<Effect>) {
+    match m {
+        .Clip(c) => {
+            let fps = c.fps_num.to_u64()
+            let frame_ms = if fps == 0 { 33 } else { 1000 * c.fps_den.to_u64() / fps }
+            s = TrimState { trim: .Some(Trim.full(c.clone())), dur: c.duration_ms, scrub: Scrub.new(frame_ms), ..TrimState.new() }
+        }
+        .First => if s.trim.is_some() { s.fire = s.scrub.tick(now_ms) }
+        .HeadStart(ratio) => if s.trim.clone() is .Some(t) {
+            s.drag = .Some(Drag { which: Which.Head, before: t })
+            s.scrub.begin(s.scrub.want_ms)
+            let _ = put(mut s, Which.Head, x_to_ms(ratio, s.dur))
+        }
+        .DragStart(w) => if s.trim.clone() is .Some(t) {
+            s.drag = .Some(Drag { which: w.clone(), before: t })
+            s.scrub.begin(handle_ms(s.clone(), w))
+        }
+        .DragMove(ratio) => if s.drag.clone() is .Some(d) { put(mut s, d.which, x_to_ms(ratio, s.dur)) }
+        .DragEnd => if s.drag.clone() is .Some(d) {
+            s.drag = .None
+            s.fire = s.scrub.end(handle_ms(s.clone(), d.which), now_ms)
+        }
+        .DragCancel => if s.drag.clone() is .Some(d) {
+            s.drag = .None
+            s.trim = .Some(d.before)
+            s.abort_old = s.scrub.cancel()
+        }
+        .Nudge { which, delta_ms } => if s.trim.is_some() {
+            let cur = handle_ms(s.clone(), which.clone())
+            let ms = if delta_ms >= 0 { cur + delta_ms.to_u64() } else {
+                let back = (0 - delta_ms).to_u64()
+                if back > cur { 0 } else { cur - back }
+            }
+            let landed = put(mut s, which, ms)
+            s.fire = s.scrub.end(landed, now_ms)
+        }
+        .MarkIn => mark(mut s, Which.In)
+        .MarkOut => mark(mut s, Which.Out)
+        .ScrubTick => if s.drag.is_some() { s.fire = s.scrub.tick(now_ms) }
+        .FrameReady(seq, img) => if s.scrub.reply(seq) { s.frame = .Some(img); s.preview_failed = false }
+        .FrameFailed(seq) => {
+            if seq == s.scrub.seq { s.preview_failed = true }
+            s.scrub.failed(seq)
+        }
+    }
+    (s, [])
+}

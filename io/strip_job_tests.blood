@@ -1,0 +1,98 @@
+namespace blood_video_editor
+
+// Strip job over Proc.Fake + Store (MemFs). The fake spawns no ffmpeg, so a "finished ffmpeg" is a `.part`
+// file the test seeds before the run; the job must check its length and rename it into place.
+
+fn jclip() -> Clip { tclip("/v/a.mp4", 100, 200, 320, 180, 3000) }
+
+fn dest() -> str { cache_file(jclip(), Strip.for_clip(jclip(), STRIP_W), "/cache") }
+
+fn full_len() -> u64 { strip_len(Strip.for_clip(jclip(), STRIP_W)) }
+
+fn seed(path: str, n: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(cache_dir("/cache"))?
+    std.sys.Fs.write(path, std.bytes.Bytes.into_vec(std.bytes.Bytes.zeroed(n)))?
+}
+
+fn seed_q(path: str, n: u64) needs { std.sys.Fs } {
+    try { seed(path, n)? } catch { _ => assert false }
+}
+
+fn img_len(p: StripPoll) -> u64 { match p { .Ready(i, _) => i.bytes.len(), _ => 0 } }
+fn cached(p: StripPoll) -> bool { match p { .Ready(_, c) => c, _ => false } }
+fn why(p: StripPoll) -> str { match p { .Failed(e) => user_text(e), _ => "" } }
+
+test "strip_hit_zero_spawns" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        seed(dest(), full_len())?
+        let t = Table.new()
+        let r = strip_run(mut t, jclip(), "/cache")
+        assert Table.spawn_count(t) == 0
+        Table.close(move t)
+        assert img_len(r.clone()) == full_len() && cached(r)
+    }
+}
+
+test "strip_miss_one_spawn_part_renamed" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        seed("${dest()}.part", full_len())?
+        let t = Table.new()
+        let r = strip_run(mut t, jclip(), "/cache")
+        assert Table.spawn_count(t) == 1
+        Table.close(move t)
+        assert img_len(r.clone()) == full_len() && cached(r)
+        assert Store.exists(dest()) && !Store.exists("${dest()}.part")
+        // the second open of the same clip is a hit: still no spawn
+        let t2 = Table.new()
+        let r2 = strip_run(mut t2, jclip(), "/cache")
+        assert Table.spawn_count(t2) == 0
+        Table.close(move t2)
+        assert img_len(r2) == full_len()
+    }
+}
+
+test "strip_wrong_length_is_miss" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        seed(dest(), 5)?
+        seed("${dest()}.part", full_len())?
+        let t = Table.new()
+        let r = strip_run(mut t, jclip(), "/cache")
+        assert Table.spawn_count(t) == 1
+        Table.close(move t)
+        assert img_len(r) == full_len()
+        let (len, _) = Store.stat(dest())?
+        assert len == full_len()
+    }
+}
+
+test "strip_ffmpeg_fail_placeholder" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        seed("${dest()}.part", 7)?
+        let t = Table.new()
+        Table.script(mut t, [], 1)
+        let r = strip_run(mut t, jclip(), "/cache")
+        assert Table.spawn_count(t) == 1
+        assert why(r) == "no thumbnails" && !Store.exists("${dest()}.part") && !Store.exists(dest())
+        // exit 0 but a short file is also a failure; ffmpeg that cannot start says so
+        seed_q("${dest()}.part", full_len() - 1)
+        let r2 = strip_run(mut t, jclip(), "/cache")
+        assert why(r2) == "no thumbnails" && !Store.exists(dest())
+        Table.script(mut t, [], 127)
+        let r3 = strip_run(mut t, jclip(), "/cache")
+        Table.close(move t)
+        assert why(r3) == "ffmpeg is missing: install it"
+    }
+}
+
+test "strip_cache_unwritable_memory_only" {
+    provide { Store.Full, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        seed("${dest()}.part", full_len())?
+        let t = Table.new()
+        let r = strip_run(mut t, jclip(), "/cache")
+        assert Table.spawn_count(t) == 1
+        Table.close(move t)
+        // the strip is returned from memory, uncached; nothing landed at the cache path
+        assert img_len(r.clone()) == full_len() && !cached(r)
+        assert !Store.exists(dest())
+    }
+}

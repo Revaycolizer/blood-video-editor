@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+// Copy export can end after Out: measured on g15.mp4 (keyframes at 1 s and 2 s, 2 B-frames), `-ss 1 -t 1 -c copy`
+// wrote 1.133333 s, because ffmpeg ends a stream copy by packet decode time, which lags display time.
+// Helpers eclip/eplan live in export_plan_tests.blood.
+
+test "export_plan_copy_may_run_late_even_on_a_keyframe" {
+    let p = eplan(eclip("h264", 15), 1000, 2000, [0, 1000, 2000])
+    assert p.mode == ExportMode.Copy && p.late_end && p.late_ms == 0
+    // re-encode cuts at the frame: never late
+    let q = eplan(eclip("h264", 15), 500, 2500, [0, 1000, 2000])
+    assert q.mode == ExportMode.Reencode && !q.late_end
+}
+
+test "export_measured_length_sets_late_end_and_seconds" {
+    let p = eplan(eclip("h264", 15), 1000, 2000, [0, 1000, 2000])
+    let m = with_length(p.clone(), 1133, 66)
+    assert m.late_end && m.late_ms == 133
+    assert late_note(m) == "copy ran 0.133 s past Out"
+    // exact, one under half a frame, and short: not late, no note
+    for len in [1000u64, 1020, 900] {
+        let e = with_length(p.clone(), len, 66)
+        assert !e.late_end && e.late_ms == 0 && late_note(e) == ""
+    }
+    // a re-encode plan is left alone
+    let r = eplan(eclip("h264", 15), 500, 2500, [0, 1000, 2000])
+    assert !with_length(r, 9999, 66).late_end
+}
+
+test "export_length_probe_parse_and_argv" {
+    assert parse_length_ms("1.133333\n") == Option.Some(1133)
+    assert parse_length_ms("") == Option.None && parse_length_ms("N/A\n") == Option.None
+    let a = length_argv("/v/a b.mp4.part")
+    assert a[0] == ffprobe_path() && a[a.len() - 1] == "/v/a b.mp4.part"
+    assert xhas(a.clone(), ["-show_entries", "format=duration", "-of", "csv=p=0"])
+    let b = length_argv("-x.part")
+    assert b[b.len() - 1] == "./-x.part"
+}

@@ -1,0 +1,24 @@
+namespace blood_video_editor
+
+// Details rows are pure data (`info_rows_of`): label/value pairs, no thumbnail.
+
+test "ui_details_rows_of_a_clip" {
+    let r = info_rows_of(.Some(clip_at("/h/u/Videos/trips/a.mp4")), "/h/u")
+    assert r.len() == 7
+    assert r[0].label == "Duration" && r[1].label == "Resolution" && r[1].value == "320 x 180"
+    assert r[2].value == "15 fps" && r[4].label == "Size" && r[5].label == "Audio" && r[5].value == "Yes"
+    // the folder is a short quiet value: home as ~, never wider than 18 characters
+    assert r[6].label == "Location" && r[6].value == "~/Videos/trips" && nchars(r[6].value.clone()) <= 18
+    let far = info_rows_of(.Some(clip_at("/mnt/usb/shoots/2026/day1/raw/a.mp4")), "/h/u")
+    assert nchars(far[6].value.clone()) <= 18 && far[6].value.starts_with("/mnt/")
+}
+
+test "ui_details_rows_without_a_clip" {
+    let r = info_rows_of(.None, "/h/u")
+    assert r.len() == 7 && r[0].value == "-" && r[6].value == "-" && r[3].label == "Video"
+}
+
+test "ui_details_shows_the_rows_as_text" {
+    let t = all_text(drawn(trimmed()))
+    assert t.contains("Location") && t.contains("Video") && t.contains("h264") && t.contains("a.mp4")
+}

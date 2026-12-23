@@ -1,0 +1,88 @@
+namespace blood_video_editor
+
+/// Options main reads from the environment: leave after the first drawn frame, print time to first frame.
+pub struct RunOpts { pub exit_first: bool, pub timing: bool }
+
+/// Copy of `ui.app.run` (spike/ui5/main.blood) so the app owns the loop: the `.Draw { slot }` arm has the
+/// slot's ui.Window (later uploads), and the Proc child table lives in `App`, closed on every exit path.
+/// Returns 0 on a clean exit, 2 when the window could not open.
+pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from {}
+    needs { ui.WindowHost, Dialog, Proc, Store, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    let a = move app
+    let t0 = std.sys.Clock.now()
+    let opened = false
+    let clean = true
+    let done = false
+    let code = 0u8
+    let frames: u64 = 0
+    defer { if !clean { r.abort_turn() } }
+    while !done && !r.should_exit() {
+        clean = false
+        if frames > 0 && a.lp.open_later {
+            // BVE_OPEN: opened after the first frame, between two turns, on a real sink
+            a.lp.open_later = false
+            let k = r.begin_windowless_on()
+            App.open_now(mut a, mut k)
+            match move r.end_windowless_on(move k) {
+                .Done => {}
+                .Draw { .. } => {}
+                .On { .. } => {}
+                .ShellChange { .. } => {}
+            }
+        }
+        r.sh.clear()
+        // F7: the layout is fixed at the opening size (STRIP_W is sized for 1120). Blood 0.0.19 `ui.app` has a minimum
+        // size only (no maximum, no resizable flag), and `window_with(.., min: 1120x680)` was measured to leave the
+        // strip and handles deaf to the pointer on X11, so the plain `window` is kept and a bigger window shows margin.
+        r.sh.window(ui.app.MAIN, title, w, h)
+        r.reconcile_windows()
+        if !opened {
+            if !r.is_open(ui.app.MAIN) { clean = true; code = 2u8; break }
+            opened = true
+        }
+        let pump = r.begin_pre_shell()
+        loop {
+            match move pump {
+                .Done => {
+                    if r.is_post_route() { break }
+                    if r.check_quit_after_step() { clean = true; done = true; break }
+                    let qp = r.maybe_queue_quit()
+                    if !(qp is .Done) { pump = move qp; continue }
+                    r.reconcile_wakes()
+                    r.begin_post_route()
+                    pump = r.poll_and_begin_route()
+                }
+                .Draw { slot } => {
+                    let leased = r.take_slot(slot)
+                    if move leased is .Some(lw) {
+                        defer r.restore_slot(slot, move lw)
+                        Images.flush(mut a.lp.im, mut lw.sh)
+                        Stills.flush(mut a.lp.still, a.st.trim, mut lw.sh)
+                        view_main_still(a.st, mut lw.session.scene.draft, ui.Theme.dark(), a.lp.im.id, a.lp.still.id)
+                    }
+                    pump = r.after_draw()
+                    frames = frames + 1
+                    if frames == 1 {
+                        if a.lp.t_win == 0 { a.lp.t_win = std.sys.Clock.now() / 1_000_000 }   // strip_ms counts from here
+                        if o.timing {
+                            let ms = (std.sys.Clock.now() - t0) / 1_000_000
+                            let _ = try { std.sys.Stdio.write_out("first_frame_ms=${ms}\n")? } catch { _ => () }
+                        }
+                        if o.exit_first { done = true }
+                    }
+                }
+                .On { slot, msg } => {
+                    let sink = r.begin_on_any(slot)
+                    on(mut a, move msg, mut sink)
+                    pump = r.end_on_any(slot, move sink)
+                }
+                .ShellChange { .. } => { pump = .Done }
+            }
+        }
+        clean = true
+    }
+    App.close(move a)
+    code
+}

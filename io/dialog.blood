@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+/// One poll of the open dialog. Cancelled (zenity exit 1) is silent; Missing (exit 127) shows an install hint.
+@derive(Eq)
+pub enum Poll { Waiting, Picked(str), Cancelled, Missing }
+
+/// A started dialog: the child's handle and the stdout read so far.
+pub struct Pending { pub h: Handle, pub text: str }
+
+/// Polled, never blocking: start() spawns the dialog, poll() reads without waiting (the loop calls it
+/// from cmds.after(DIALOG_POLL_MS)).
+pub service Dialog {
+    fn start(mut t: Table) -> Pending
+    fn poll(mut t: Table, mut p: Pending) -> Poll
+}
+
+/// zenity through Proc: argv from zenity_argv(), picked path = stdout minus the newline.
+pub layer Dialog.Zenity: Dialog needs { Proc } {
+    fn start(mut t: Table) -> Pending {
+        Pending { h: Proc.spawn(mut t, zenity_argv()), text: "" }
+    }
+
+    fn poll(mut t: Table, mut p: Pending) -> Poll {
+        let c = Proc.poll(mut t, p.h, 0)
+        p.text = "${p.text}${c.text}"
+        if !c.done { return .Waiting }
+        let code = match Proc.try_wait(mut t, p.h) {
+            .Some(n) => n
+            .None => -1
+        }
+        let path = p.text.trim()
+        if code == 127 { return .Missing }
+        if code == 0 && path.len() > 0 { .Picked(path) } else { .Cancelled }
+    }
+}

@@ -1,0 +1,40 @@
+namespace blood_video_editor
+
+pub const BAR_W: f32 = 216.0
+pub const BAR_H: f32 = 8.0
+pub const HALF_W: f32 = 104.0
+
+/// The fill's width for `pct` (clamped to 100): the progress reached, also for a failed export (F10).
+pub fn bar_fill_w(pct: u64) -> f32 { BAR_W * (if pct > 100 { 100 } else { pct }).to_f32() / 100.0 }
+
+/// The 8 px track (#232930, radius 4) with the fill in `ink`. The fill follows the value with a 250 ms ease-out
+/// (a spring with no bounce); the percent text next to it is not animated. A failed export passes the danger ink:
+/// the fill is the progress reached (none at 0 %) and the track is never outlined.
+pub fn export_bar(pct: u64, ink: ui.Color, mut v: ui.View<Msg>) {
+    let track = v.style(ui.Style { bg: .Some(c_border()), radius: R4 })
+    let ease = ui.Transition.Curve(ui.motion.Spring { duration: 0.25, bounce: 0.0 })
+    let fill = v.style(ui.Style { bg: .Some(ink), radius: R4, animate: true, transition: ease })
+    v.stack("export_bar", ui.Box { w: ui.Sizing.fixed(BAR_W), h: ui.Sizing.fixed(BAR_H), style: track }) { mut v =>
+        v.rect("export_fill", ui.Box { w: ui.Sizing.fixed(bar_fill_w(pct)), h: ui.Sizing.fixed(BAR_H), style: fill })
+    }
+}
+
+/// A quiet 32 high ghost button (border only) of width `w`: Cancel, Show in folder, Dismiss, Open clip.
+pub fn ghost_sized(key: str, label: str, move msg: Msg, w: ui.Sizing, mut v: ui.View<Msg>) {
+    let ghost = v.style(ui.Style {
+        border_w: 1.0, border: .Some(c_field_edge()), radius: R6, color: .Some(c_text()), hover_color: .Some(c_text()),
+        hover_bg: .Some(c_border()), pressed_bg: .Some(c_field_edge()),
+        font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S12, S4),
+    })
+    v.button_box(key, label, w, ui.Sizing.fixed(BTN_H), ghost, msg)
+}
+
+/// Retry: the primary action of a failed export, in accent ink on a bordered well. It is NOT filled: the header Export
+/// stays the only filled button (v2 checklist 16). The same message as the header Export.
+pub fn retry_button(mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style {
+        border_w: 1.0, border: .Some(c_accent()), radius: R6, color: .Some(c_accent()), hover_bg: .Some(c_border()),
+        pressed_bg: .Some(c_field_edge()), font: ui.Font.aligned(T13, ui.FACE_SEMIBOLD, ui.TextAlign.Center), pad: ui.Insets.xy(S12, S4),
+    })
+    v.button_box("export_retry", "Retry", ui.Sizing.fixed(HALF_W), ui.Sizing.fixed(BTN_H), st, Msg.Export(ExportMsg.Start))
+}

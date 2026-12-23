@@ -1,0 +1,57 @@
+namespace blood_video_editor
+
+// Ruler maths (mockup: label every 2 s, ticks every 1 s and 0.5 s). Pure: no ui, no process.
+
+/// Least pixels between two labels; longer clips take the next wider step so labels never touch.
+const LABEL_MIN_PX: u64 = 64
+
+/// A tick at `ms`: kind 0 minor (step/4), 1 mid (step/2), 2 major (a label).
+pub struct Tick { pub ms: u64, pub kind: u8 }
+
+/// Ruler tick heights: 5, 8 and 12 px.
+pub fn tick_h(kind: u8) -> f32 { if kind == 0 { 5.0 } else if kind == 1 { 8.0 } else { 12.0 } }
+
+/// The label step in ms: the first of 2 s, 5 s, 10 s ... 1 h that keeps labels LABEL_MIN_PX apart over `width_px`.
+pub fn label_step_ms(dur_ms: u64, width_px: u64) -> u64 {
+    let steps: Vec<u64> = [2000, 5000, 10_000, 30_000, 60_000, 120_000, 300_000, 600_000, 1_800_000, 3_600_000]
+    for s in steps { if s * width_px >= LABEL_MIN_PX * dur_ms { return s } }
+    3_600_000
+}
+
+/// Every tick from 0 to the duration, at a quarter of the label step.
+pub fn ruler_ticks(dur_ms: u64, width_px: u64) -> Vec<Tick> {
+    let q = label_step_ms(dur_ms, width_px) / 4
+    let out: Vec<Tick> = []
+    let i: u64 = 0
+    while i * q <= dur_ms {
+        out.push(Tick { ms: i * q, kind: if i % 4 == 0 { 2 } else if i % 2 == 0 { 1 } else { 0 } })
+        i = i + 1
+    }
+    out
+}
+
+/// A ruler label: `mm:ss`, `h:mm:ss` from one hour.
+pub fn fmt_ruler(ms: u64) -> str {
+    let s = ms / 1000
+    if s >= 3600 { "${s / 3600}:${pad((s / 60) % 60, 2)}:${pad(s % 60, 2)}" } else { "${pad(s / 60, 2)}:${pad(s % 60, 2)}" }
+}
+
+/// Least pixels from the last regular label's tick to the end, for an end label (a label is about 34 px wide).
+const END_GAP_PX: u64 = 76
+
+/// How many regular labels (0, step, 2 step ...) fit on `w` px: a label's cell needs 40 px.
+pub fn label_count(dur_ms: u64, step: u64, w: u64) -> u64 {
+    if dur_ms == 0 { return 0 }
+    let n: u64 = 0
+    while n * step <= dur_ms && n * step * w / dur_ms + 40 <= w { n = n + 1 }
+    n
+}
+
+/// The duration gets its own right-aligned label at the last tick when the last regular label is 76 px or more short of it.
+pub fn end_label(dur_ms: u64, step: u64, w: u64) -> bool {
+    let n = label_count(dur_ms, step, w)
+    n > 0 && (n - 1) * step < dur_ms && w - (n - 1) * step * w / dur_ms >= END_GAP_PX
+}
+
+/// A label whose tick is at `lx` fades while the playhead at `ph` is within 36 px right of the tick (on its text).
+pub fn label_faded(lx: f32, ph: f32) -> bool { ph >= lx - 2.0 && ph <= lx + 36.0 }

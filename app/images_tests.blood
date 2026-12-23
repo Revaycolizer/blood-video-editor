@@ -1,0 +1,37 @@
+namespace blood_video_editor
+
+// Images: the strip's rgba waits in a queue and is uploaded only when a Draw hands over the window.
+// A headless ui.Window has no host handle, so upload returns the none id; `uploads` counts the calls.
+
+fn px(n: u64) -> StripImg {
+    let b: Vec<u8> = []
+    let i: u64 = 0
+    while i < n * 4 { b.push(7u8); i = i + 1 }
+    StripImg { w: n.to_u32(), h: 1, bytes: b }
+}
+
+test "images_queue_upload_once" {
+    provide { ui.WindowHost } {
+        let sh = ui.Window.headless(.Dark)
+        let im = Images.new()
+        assert im.pending.is_none() && im.uploads == 0
+        // nothing queued: a flush touches nothing
+        Images.flush(mut im, mut sh)
+        assert im.uploads == 0
+        Images.queue(mut im, px(2))
+        assert im.pending.is_some() && im.uploads == 0
+        Images.flush(mut im, mut sh)
+        assert im.uploads == 1 && im.pending.is_none()
+        // a second Draw with nothing new queued uploads nothing
+        Images.flush(mut im, mut sh)
+        assert im.uploads == 1
+        // a new strip replaces the image: one more upload, and a clip change drops the queue
+        Images.queue(mut im, px(3))
+        Images.flush(mut im, mut sh)
+        assert im.uploads == 2
+        Images.queue(mut im, px(4))
+        Images.reset(mut im)
+        Images.flush(mut im, mut sh)
+        assert im.uploads == 2 && im.pending.is_none() && im.id.is_none() && !im.stale
+    }
+}

@@ -1,0 +1,16 @@
+namespace blood_video_editor
+
+test "keyframes_parse_k_flags" {
+    let k = parse_keyframes("0.000000,K_\n0.066667,__\n1.000000,K_\n1.033333,__\n2.000000,K__\n")
+    assert k.len() == 3 && k[0] == 0 && k[1] == 1000 && k[2] == 2000
+    // B-frame order in the file does not matter: the result is ascending; CRLF and no final newline are fine
+    let u = parse_keyframes("2.500000,K_\r\n0.000000,K_\r\n1.2504,K_")
+    assert u.len() == 3 && u[0] == 0 && u[1] == 1250 && u[2] == 2500
+}
+
+test "keyframes_garbage" {
+    assert parse_keyframes("").len() == 0
+    assert parse_keyframes("hello\n,\n,K\nN/A,K_\n-1.0,K_\nabc,K_\n1.0\n").len() == 0
+    let k = parse_keyframes("junk\n1.000000,K_\nN/A,K_\n\n3.000000,_K\n")
+    assert k.len() == 2 && k[0] == 1000 && k[1] == 3000
+}

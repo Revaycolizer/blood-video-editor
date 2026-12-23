@@ -1,0 +1,11 @@
+namespace blood_video_editor
+
+/// Failure line: a "!" glyph plus the text, in danger ink, so it never relies on colour alone.
+pub fn view_status(why: str, mut v: ui.View<Msg>) {
+    let glyph = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_danger())
+    let body = text_style(mut v, T13, ui.FACE_MEDIUM, c_danger())
+    v.row("status", ui.Box { h: ui.Sizing.Hug, gap: S8, align: ui.Align.Center }) { mut v =>
+        v.label_styled("!", glyph)
+        user_label(mut v, why, body)
+    }
+}

@@ -1,0 +1,50 @@
+namespace blood_video_editor
+
+// Shared by cache_key_tests and cmd_strip_tests: a clip with the fields the strip code reads.
+fn tclip(path: str, size: u64, mtime: i64, w: u32, h: u32, dur: u64) -> Clip {
+    Clip {
+        path: path.clone(), size, mtime, duration_ms: dur, width: w, height: h,
+        fps_num: 15, fps_den: 1, has_audio: false, vcodec: "h264",
+    }
+}
+
+test "strip_positions_monotonic_inside" {
+    // fps=n/dur samples at t = i*dur/n from 0, so these are the tile LEFT edges (the first is 0, never dur).
+    let st = Strip.for_clip(tclip("/v/a.mp4", 1, 2, 320, 180, 3000), STRIP_W)
+    let p = thumb_positions(st, 3000)
+    assert p.len() == st.n.to_u64() && p[0] == 0
+    assert p[1] == 300 && p[9] == 2700
+    verify.property(seed: 11, trials: 80) { mut t =>
+        let dur = t.uint_span(1, 100000000)
+        let s = Strip.for_clip(tclip("/x", 1, 1, 320, 180, dur), t.uint_span(1, 4000).to_u32())
+        let q = thumb_positions(s, dur)
+        let ok = q.len() == s.n.to_u64() && q[0] == 0
+        let i: u64 = 1
+        let up = true
+        while i < q.len() {
+            if q[i] < q[i - 1] || q[i] >= dur { up = false }
+            i = i + 1
+        }
+        ok && up
+    }
+}
+
+test "strip_n_clamped_4_16" {
+    let c = tclip("/v/a.mp4", 1, 2, 320, 180, 3000)
+    assert Strip.for_clip(c, 0).n == 4 && Strip.for_clip(c, 1).n == 4
+    assert Strip.for_clip(c, 456).n == 4 && Strip.for_clip(c, 457).n == 5
+    assert Strip.for_clip(c, STRIP_W).n == 10 && STRIP_W == 1040
+    assert Strip.for_clip(c, 1824).n == 16 && Strip.for_clip(c, 100000).n == 16
+}
+
+test "strip_tile_w_even" {
+    let s = Strip.for_clip(tclip("/v/a.mp4", 1, 2, 320, 180, 3000), STRIP_W)
+    assert s.tile_w == 114 && s.tile_h == 64
+    assert s.n.to_u64() * s.tile_w.to_u64() * s.tile_h.to_u64() * 4 == 291840
+    verify.property(seed: 5, trials: 100) { mut t =>
+        let w = t.uint_span(1, 8000).to_u32()
+        let h = t.uint_span(0, 8000).to_u32()
+        let x = Strip.for_clip(tclip("/x", 1, 1, w, h, 1000), STRIP_W)
+        x.tile_w % 2 == 0 && x.tile_w >= 2 && x.tile_h == 64
+    }
+}

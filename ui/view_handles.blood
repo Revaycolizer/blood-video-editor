@@ -1,0 +1,51 @@
+namespace blood_video_editor
+
+// Trim handles: slim HANDLE_W x 72 accent brackets with a grip, In just left of the In edge, Out just right of the Out
+// edge, each under a transparent 28x72 hit node centred on its edge, so the pointer maths is the edge's.
+
+fn grip(mut v: ui.View<Msg>) {
+    let g = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x080b0fu32, 0.6)) })
+    v.col("grip", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, justify: ui.Justify.Center, pad: ui.Insets { left: 2.0 } }) { mut v =>
+        v.rect("grip_bar", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(14.0), style: g })
+    }
+}
+
+/// The bracket: a radius 4 bar, its inner half squared by a plain rect (the kit has no per-corner radius).
+fn bracket(key: str, sq_right: bool, a: f32, mut v: ui.View<Msg>) {
+    let vis = v.style(ui.Style { bg: .Some(accent_a(a)), radius: R3 })
+    let flat = v.style(ui.Style { bg: .Some(accent_a(a)) })
+    v.stack("${key}_vis", ui.Box { w: ui.Sizing.fixed(HANDLE_W), h: ui.Sizing.fixed(SEL_H), style: vis }) { mut v =>
+        v.col("${key}_sq", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: if sq_right { 3.0 } else { 0.0 } } }) { mut v =>
+            v.rect("${key}_sqr", ui.Box { w: ui.Sizing.fixed(3.0), h: ui.Sizing.Fill, style: flat })
+        }
+        grip(mut v)
+    }
+}
+
+/// One handle: `edge` and `vis_x` are zone x of the track edge and of the bracket's left side.
+fn handle(s: AppState, key: str, w: Which, edge: f32, vis_x: f32, lo: f32, hi: f32, mut v: ui.View<Msg>) {
+    let fr = s.trim.scrub.frame_ms
+    let a = zone_alpha(moving_export(s.export.clone()))
+    let hit_x = edge - HIT_W / 2.0
+    v.row("${key}_row", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { top: SEL_Y } }) { mut v =>
+        v.rect("${key}_sp", ui.Box { w: ui.Sizing.fixed(hit_x), h: ui.Sizing.fixed(1.0) })
+        v.stack(key, ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(SEL_H) }) { mut v =>
+            v.col("${key}_pad", ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(SEL_H), pad: ui.Insets { left: vis_x - hit_x } }) { mut v =>
+                bracket(key, w == Which.In, a, mut v)
+            }
+            v.rect("${key}_hit", ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(SEL_H) })
+            v.on_drag(|ev: ui.DragEvent| -> Option<Msg> { drag_msg(w.clone(), ev, lo, hi) })
+            bind_keys(mut v, w.clone(), fr)
+        }
+    }
+}
+
+/// The In and Out handles: the last layers of the zone, so they win the hit test.
+pub fn view_handles(s: AppState, mut v: ui.View<Msg>) {
+    let t = match s.trim.trim.clone() { .Some(t) => t, .None => return }
+    let xi = x_of(t.start(), s.trim.dur)
+    let xo = x_of(t.end(), s.trim.dur)
+    let gap = GAP_PX / TRACK_W
+    handle(s.clone(), "h_in", Which.In, TRACK_X + xi, in_vis_x(xi), 0.0, xo / TRACK_W - gap, mut v)
+    handle(s, "h_out", Which.Out, TRACK_X + xo, out_vis_x(xo), xi / TRACK_W + gap, 1.0, mut v)
+}

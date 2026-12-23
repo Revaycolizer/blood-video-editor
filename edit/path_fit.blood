@@ -1,0 +1,89 @@
+namespace blood_video_editor
+
+// A folder shown as one short, quiet line: `~` for the home directory, the middle cut out, never wider than `max`
+// characters (a char is one UTF-8 scalar, not a byte). Pure: the caller passes `home`.
+
+/// Characters in `s` (bytes that are not UTF-8 continuation bytes).
+pub fn nchars(s: str) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.len() { if s.byte(i) < 128u8 || s.byte(i) >= 192u8 { n = n + 1 } }
+    n
+}
+
+/// The first `n` characters of `s`.
+fn take_chars(s: str, n: u64) -> str {
+    let seen: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) < 128u8 || s.byte(i) >= 192u8 {
+            if seen == n { break }
+            seen = seen + 1
+        }
+        i = i + 1
+    }
+    s[0..i].clone()
+}
+
+/// The last `n` characters of `s`.
+fn tail_chars(s: str, n: u64) -> str {
+    let total = nchars(s.clone())
+    if n >= total { return s.clone() }
+    let skip = total - n
+    let seen: u64 = 0
+    let i: u64 = 0
+    while i < s.len() {
+        if s.byte(i) < 128u8 || s.byte(i) >= 192u8 {
+            if seen == skip { break }
+            seen = seen + 1
+        }
+        i = i + 1
+    }
+    s[i..s.len()].clone()
+}
+
+/// One string cut in the middle to at most `max` characters: its head, `...`, its tail.
+pub fn cut_mid(s: str, max: u64) -> str {
+    if nchars(s.clone()) <= max { return s.clone() }
+    if max <= 3 { return take_chars(s, max) }
+    let keep = max - 3
+    "${take_chars(s.clone(), (keep + 1) / 2)}...${tail_chars(s, keep / 2)}"
+}
+
+/// `p` with the home directory written `~` (`/h/u/Videos` with home `/h/u` is `~/Videos`). Paths outside home, and
+/// an empty or root home, come back unchanged.
+pub fn tilde_path(p: str, home: str) -> str {
+    let h = if home.len() > 1 && home.ends_with("/") { home[0..home.len() - 1].clone() } else { home.clone() }
+    if h.len() < 2 { return p.clone() }
+    if p == h { return "~" }
+    if p.starts_with("${h}/") { return "~${p[h.len()..p.len()]}" }
+    p.clone()
+}
+
+fn join_from(parts: Vec<str>, from: u64) -> str {
+    let rest: Vec<str> = []
+    for i in from..parts.len() { rest.push(parts[i].clone()) }
+    std.text.join(rest, "/")
+}
+
+/// `p` in at most `max` characters, middle first: it keeps the first segment and as many trailing segments as fit
+/// (`~/.../b/c`), at least the last. A last segment that is itself too long is cut in its middle.
+pub fn mid_ellipsis(p: str, max: u64) -> str {
+    if nchars(p.clone()) <= max { return p.clone() }
+    let parts: Vec<str> = []
+    for s in p.split("/") { if s.len() > 0 { parts.push(s.clone()) } }
+    if parts.len() < 3 { return cut_mid(p, max) }
+    let head = if p.starts_with("/") { "/${parts[0]}" } else { parts[0].clone() }
+    let from = 1
+    while from < parts.len() {
+        let cand = "${head}/.../${join_from(parts.clone(), from)}"
+        if nchars(cand.clone()) <= max { return cand }
+        from = from + 1
+    }
+    let last = parts[parts.len() - 1].clone()
+    let used = nchars(head.clone()) + 5
+    if max < used + 4 { return cut_mid(p, max) }
+    "${head}/.../${cut_mid(last, max - used)}"
+}
+
+/// A folder for display: home as `~`, then the middle ellipsis to `max` characters.
+pub fn show_dir(dir: str, home: str, max: u64) -> str { mid_ellipsis(tilde_path(dir, home), max) }

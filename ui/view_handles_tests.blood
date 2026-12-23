@@ -1,0 +1,60 @@
+namespace blood_video_editor
+
+// Handles, playhead, ruler, footer and value chip, on a built tree (no window). Clip 320x180, 3000 ms, 15 fps.
+// `drawn`, `state_with`, `clip_at`, `all_text` come from view_tests.blood and `tiles` from view_strip_tests.blood.
+
+fn trimmed() -> AppState {
+    let c = clip_at("/v/a.mp4")
+    let (s, _) = step(state_with(c.clone()), Msg.Trim(TrimMsg.Clip(c)), 0)
+    s
+}
+
+fn dragging_in(ratio: f64) -> AppState {
+    let (a, _) = step(trimmed(), Msg.Trim(TrimMsg.DragStart(Which.In)), 0)
+    let (b, _) = step(a, Msg.Trim(TrimMsg.DragMove(ratio)), 1)
+    b
+}
+
+/// How many of the tree's messages are the mark key `want`.
+fn mark_count(v: ui.View<Msg>, want: TrimMsg) -> u64 {
+    let n: u64 = 0
+    for m in v.msgs.clone() {
+        match m {
+            .Trim(TrimMsg.MarkIn) => if want is .MarkIn { n = n + 1 }
+            .Trim(TrimMsg.MarkOut) => if want is .MarkOut { n = n + 1 }
+            _ => {}
+        }
+    }
+    n
+}
+
+test "ui_handles_draw" {
+    let v = drawn(trimmed())
+    // two handle visuals HANDLE_W x SEL_H (slim brackets); their hit nodes stay 28 wide and as high
+    assert tiles(v, HANDLE_W, SEL_H) == 2 && tiles(v, 28.0, 72.0) >= 2 && HIT_W >= 28.0 && HANDLE_W <= 8.0
+    // scrim (mockup .68, .92 in linear light) and the 2 px accent lines are canvas triangles; the playhead is a 2 px line
+    assert scrim_ink().a == 0.92 && v.decl.tris.len() >= 9
+    assert tiles(v, PH_LIT, LINE_H) == 1 && PH_LIT <= 2.0
+    // keyboard: left/right, shift left/right, home/end on In, Out and the strip, I and O, Tab, Shift+Tab
+    assert v.decl.keys.len() == 22
+    assert mark_count(v.clone(), TrimMsg.MarkIn) == 1 && mark_count(v.clone(), TrimMsg.MarkOut) == 1
+    assert drawn(AppState.new()).decl.keys.len() == 2
+    // one drag target per handle plus the strip; an idle tree has no value chip
+    assert tiles(v, 56.0, 22.0) == 0
+    assert tiles(drawn(dragging_in(0.5)), 56.0, 22.0) == 1
+}
+
+test "ui_footer_and_ruler_text" {
+    // 24 fps, In 3.2 s, Out 11.8 s: HH:MM:SS:FF through fmt_tc
+    let (a, b, c) = trim_labels(Trim.make(3200, 11800, 20000), 24, 1)
+    assert a == "00:00:03:04" && b == "00:00:11:19" && c == "00:00:08:14"
+    assert fmt_clock(7400) == "00:07.4" && fmt_clock(19800) == "00:19.8" && fmt_clock(0) == "00:00.0"
+    let t = all_text(drawn(trimmed()))
+    assert t.contains("IN") && t.contains("OUT") && t.contains("LENGTH") && t.contains("V1")
+    assert t.contains("00:00:00:00") && t.contains("00:00:03:00") && t.contains("00:02")
+    assert t.contains("Drag the handles or press I and O") && t.contains("a.mp4") && t.contains("00:03:00")
+    // no Set In / Set Out bar, no Zoom, no eye or lock
+    assert !t.contains("Set In") && !t.contains("Zoom") && !t.contains("Set Out")
+    // the chip shows the dragged handle's time while dragging, and only then
+    assert all_text(drawn(dragging_in(0.5))).contains("00:01.5") && !t.contains("00:01.5")
+}

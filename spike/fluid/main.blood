@@ -1,0 +1,72 @@
+namespace fluid
+
+pub enum Msg { Frame, Toggle, Input(str) }
+
+pub struct State { on: bool, n: u64, inputs: u64 }
+
+const W: f32 = 800.0
+const H: f32 = 440.0
+
+/// One glow drifting on two eased loops: x = W*(fx + ax*wx), y = H*(fy + ay*wy).
+fn spot(mut c: ui.canvas.Ctx, t: ui.Time, p: (f32, f32, u64, f32, f32, u64), r: f32, rgb: (u8, u8, u8), peak: f32) {
+    let (fx, ax, px, fy, ay, py) = p
+    glow(mut c, W * (fx + ax * wander(t, px)), H * (fy + ay * wander(t, py)), r, rgb, peak)
+}
+
+fn layer0(mut c: ui.canvas.Ctx, t: ui.Time) {
+    let top = ui.Color.srgb(10u8, 14u8, 32u8, 1.0)
+    let bot = ui.Color.srgb(24u8, 10u8, 44u8, 1.0)
+    c.tri(pt(0.0, 0.0), pt(W, 0.0), pt(W, H), top, top, bot, 0u32)
+    c.tri(pt(0.0, 0.0), pt(W, H), pt(0.0, H), top, bot, bot, 0u32)
+    spot(mut c, t, (0.15, 0.5, 11u64, 0.2, 0.6, 7u64), 230.0, (40u8, 120u8, 255u8), 0.8)
+    spot(mut c, t, (0.8, -0.5, 13u64, 0.25, 0.5, 9u64), 260.0, (180u8, 60u8, 255u8), 0.75)
+}
+
+fn layer1(mut c: ui.canvas.Ctx, t: ui.Time) {
+    spot(mut c, t, (0.3, 0.4, 17u64, 0.8, -0.6, 12u64), 210.0, (20u8, 210u8, 190u8), 0.7)
+    spot(mut c, t, (0.7, -0.3, 8u64, 0.7, -0.5, 15u64), 190.0, (255u8, 90u8, 140u8), 0.6)
+}
+
+fn layer2(mut c: ui.canvas.Ctx, t: ui.Time) {
+    spot(mut c, t, (0.5, 0.3, 19u64, 0.5, 0.3, 10u64), 150.0, (255u8, 200u8, 90u8), 0.45)
+    spot(mut c, t, (0.9, -0.7, 14u64, 0.1, 0.8, 16u64), 170.0, (90u8, 160u8, 255u8), 0.5)
+}
+
+fn kind_name(k: ui.InputKind) -> str {
+    match k { .Move => "move", .Down { .. } => "down", .Up { .. } => "up", .Leave => "leave", _ => "other" }
+}
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    v.col("root", ui.Box { gap: 4.0 }) { mut v =>
+        v.zstack_box(ui.Box { w: .Fixed(W), h: .Fixed(H) }) { mut v =>
+            v.canvas("g0", ui.Size { w: W, h: H }, |mut c, t| { layer0(mut c, t) })
+            v.canvas("g1", ui.Size { w: W, h: H }, |mut c, t| { layer1(mut c, t) })
+            v.canvas("g2", ui.Size { w: W, h: H }, |mut c, t| { layer2(mut c, t) })
+            v.row("bar", ui.Box { gap: 12.0 }) { mut v =>
+                v.button("toggle", if s.on { "Fluid: on" } else { "Fluid: off" }, Msg.Toggle)
+                v.label("frame ${s.n} input ${s.inputs}")
+            }
+        }
+    }
+    if s.on { v.on_input({ move ev => ui.Reply.Send(Msg.Input(kind_name(ev.kind))) }) }
+}
+
+fn on(mut s: State, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { std.sys.Stdio } {
+    match move msg {
+        Msg.Toggle => { s.on = !s.on; if s.on { cmds.send(Msg.Frame) } },
+        Msg.Input(k) => {
+            s.inputs = s.inputs + 1u64
+            std.sys.Stdio.eprintln("input kind=${k} n=${s.inputs}")
+        },
+        Msg.Frame => {
+            s.n = s.n + 1u64
+            if s.on { cmds.after(std.time.millis(33), Msg.Frame) }
+        },
+    }
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost, ui.desktop.Host.Live, std.sys.Host } {
+        ui.app.run("Fluid test", 800.0, 480.0, State { on: false, n: 0u64, inputs: 0u64 }, draw, on)
+    }
+}

@@ -1,0 +1,72 @@
+namespace blood_video_editor
+
+/// Loop-owned state around the pure model: the child table (Proc), the open dialog being polled, `tick_armed`
+/// (one pending Tick at most), the strip job with its start time and the cache base (main reads it, O9), and the
+/// strip image queue (`Images`).
+pub struct Loop {
+    pub table: Table, pub dialog: Option<Pending>, pub tick_armed: bool, pub im: Images,
+    pub job: Option<StripJob>, pub base: str, pub strip_t0: u64, pub t_win: u64, pub still: Stills, pub exp: Option<ExpRun>,
+    pub open_later: bool,
+}
+pub struct App { pub st: AppState, pub lp: Loop }
+
+pub fn App.new() -> App {
+    App { st: AppState.new(), lp: Loop {
+        table: Table.new(), dialog: .None, tick_armed: false, im: Images.new(), job: .None, base: "", strip_t0: 0, t_win: 0, still: Stills.new(), exp: .None,
+        open_later: false,
+    } }
+}
+
+/// Aborts any child still running (an export first: its `.part` goes too) and drops the table.
+pub fn App.close(move a: App) needs { Proc, Store, std.sys.Process } {
+    export_exit(mut a)
+    let App { st: _, lp } = move a
+    let Loop { table, dialog: _, tick_armed: _, im: _, job: _, base: _, strip_t0: _, t_win: _, still: _, exp: _, open_later: _ } = move lp
+    Table.close(move table)
+}
+
+/// Next Tick: FRAME_MS while something moves (EXPORT_TICK_MS for an export's first 300 ms); DIALOG_POLL_MS while only a dialog waits; none when idle.
+fn arm(mut a: App, mut cmds: ui.Cmds<Msg>, now_ms: u64) {
+    if a.lp.tick_armed { return }
+    let age: Option<u64> = match a.lp.exp.clone() { .Some(r) => .Some(if now_ms > r.t0 { now_ms - r.t0 } else { 0 }), .None => .None }
+    let wait = tick_wait_ms(moving(a.st, now_ms), a.lp.dialog.is_some(), age)
+    if wait == 0 { return }
+    cmds.after(std.time.millis(wait.to_i64()), Msg.Tick)
+    a.lp.tick_armed = true
+}
+
+/// The update function: reads the Clock once, steps the model for the message and for each message its
+/// effects produce, then arms the timer. A Tick also polls the open dialog and the strip job.
+pub fn on(mut a: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
+    needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let now_ms = std.sys.Clock.now() / 1_000_000
+    let todo: Vec<Msg> = []
+    if msg is .Tick {
+        a.lp.tick_armed = false
+        todo.push(Msg.Tick)
+        poll_dialog(mut a, mut todo)
+        poll_strip(mut a, mut todo)
+        poll_trim(mut a, mut todo)
+        poll_export(mut a, now_ms, mut todo)
+    } else {
+        trim_note(mut a, msg.clone(), now_ms)
+        todo.push(move msg)
+    }
+    let i: u64 = 0
+    while i < todo.len() {
+        let st = std.mem.replace(mut a.st, AppState.new())
+        let (ns, fx) = step(move st, todo[i].clone(), now_ms)
+        a.st = ns
+        for e in fx {
+            run_effect(mut a, e, mut todo)
+        }
+        match todo[i].clone() {
+            .Open(OpenMsg.Probed(c)) => trim_open(mut a, c, mut todo)
+            .Export(m) => export_note(mut a, m, now_ms, mut todo)
+            _ => {}
+        }
+        trim_effects(mut a)
+        i = i + 1
+    }
+    arm(mut a, mut cmds, now_ms)
+}

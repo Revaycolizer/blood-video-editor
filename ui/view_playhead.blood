@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+pub const HEAD_W: f32 = 11.0
+const HEAD_HT: f32 = 8.0
+/// The line runs from the head's foot to the selection's bottom edge.
+pub const LINE_H: f32 = SEL_Y + SEL_H - RULER_Y - HEAD_HT
+
+fn head(mut c: ui.canvas.Ctx) {
+    let ink = c_text()
+    c.tri_solid(ui.canvas.Pt.new(0.0, 0.0), ui.canvas.Pt.new(HEAD_W, 0.0), ui.canvas.Pt.new(HEAD_W / 2.0, HEAD_HT), ink, 0u32)
+}
+
+pub const PH_LIT: f32 = 2.0
+
+fn line(mut v: ui.View<Msg>) {
+    let edge = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x080b0fu32, 0.7)) })
+    let lit = v.style(ui.Style { bg: .Some(c_text()) })
+    v.stack("ph_line", ui.Box { w: ui.Sizing.fixed(PH_LIT + 2.0), h: ui.Sizing.fixed(LINE_H) }) { mut v =>
+        v.rect("ph_edge", ui.Box { w: ui.Sizing.fixed(PH_LIT + 2.0), h: ui.Sizing.fixed(LINE_H), style: edge })
+        v.col("ph_in", ui.Box { pad: ui.Insets { left: 1.0 } }) { mut v =>
+            v.rect("ph_lit", ui.Box { w: ui.Sizing.fixed(PH_LIT), h: ui.Sizing.fixed(LINE_H), style: lit })
+        }
+    }
+}
+
+/// Playhead: a 2 px line in the light neutral text grey (#dee2e7) with 1 px dark edges, and a small 11x8 triangular
+/// head in the ruler, never the accent. It sits at the scrub `want_ms`, so it follows the pointer exactly.
+pub fn view_playhead(s: AppState, mut v: ui.View<Msg>) {
+    if s.trim.trim.is_none() { return }
+    let cx = TRACK_X + x_of(s.trim.scrub.want_ms, s.trim.dur)
+    v.row("playhead", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { top: RULER_Y } }) { mut v =>
+        v.rect("ph_sp", ui.Box { w: ui.Sizing.fixed(cx - HEAD_W / 2.0), h: ui.Sizing.fixed(1.0) })
+        v.col("ph_col", ui.Box { w: ui.Sizing.fixed(HEAD_W), h: ui.Sizing.fixed(ZONE_H - RULER_Y), align: ui.Align.Center }) { mut v =>
+            v.canvas("ph_cap", ui.Size { w: HEAD_W, h: HEAD_HT }, |mut c, _| { head(mut c) })
+            line(mut v)
+        }
+    }
+}

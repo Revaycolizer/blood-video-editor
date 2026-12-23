@@ -1,0 +1,60 @@
+namespace blood_video_editor
+
+/// `MM:SS.t`, the drag chip's clock ("00:07.4").
+pub fn fmt_clock(ms: u64) -> str {
+    "${pad(ms / 60_000, 2)}:${pad((ms / 1000) % 60, 2)}.${(ms % 1000) / 100}"
+}
+
+/// In, Out and Length of the kept range as HH:MM:SS:FF at the clip's frame rate `n/d`.
+pub fn trim_labels(t: Trim, n: u32, d: u32) -> (str, str, str) {
+    (fmt_tc(t.start(), n, d), fmt_tc(t.end(), n, d), fmt_tc(t.end() - t.start(), n, d))
+}
+
+fn cell(key: str, name: str, value: str, ink: ui.Color, w: f32, left: f32, mut v: ui.View<Msg>) {
+    let q = text_style(mut v, T11, ui.FACE_MEDIUM, c_quiet())
+    let n = text_style(mut v, T13, ui.FACE_TABULAR_MONO, ink)
+    v.col(key, ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(34.0), gap: 2.0, pad: ui.Insets { left: left } }) { mut v =>
+        v.label_styled(name, q)
+        v.label_styled(value, n)
+    }
+}
+
+fn sep(key: str, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { bg: .Some(c_border()) })
+    v.rect(key, ui.Box { w: ui.Sizing.fixed(1.0), h: ui.Sizing.fixed(34.0), style: st })
+}
+
+fn hint(mut v: ui.View<Msg>) {
+    let tx = text_style(mut v, T12, ui.FACE_REGULAR, c_quiet())
+    v.space()
+    v.label_styled("Drag the handles or press I and O", tx)
+}
+
+/// IN, OUT, LENGTH and, when there is a range and the timeline is free, the hint. No range: quiet zeros.
+fn footer_row(s: AppState, mut v: ui.View<Msg>) {
+    let (n, d) = clip_fps(s.clone())
+    let (a, b, c, ink) = match s.trim.trim.clone() {
+        .Some(t) => { let (a, b, c) = trim_labels(t, n, d); (a, b, c, c_text()) }
+        .None => ("00:00:00:00", "00:00:00:00", "00:00:00:00", c_quiet())
+    }
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(34.0), align: ui.Align.Center, pad: ui.Insets { left: S12, right: S12 } }
+    v.row("footer_row", box) { mut v =>
+        cell("lb_in", "IN", a, ink, 136.0, 0.0, mut v)
+        sep("lb_s1", mut v)
+        cell("lb_out", "OUT", b, ink, 149.0, 13.0, mut v)
+        sep("lb_s2", mut v)
+        cell("lb_len", "LENGTH", c, ink, 140.0, 13.0, mut v)
+        if s.trim.trim.is_some() && !moving_export(s.export.clone()) { hint(mut v) }
+    }
+}
+
+/// Timeline footer (window y 612 to 676): a 1 px rule, then IN, OUT and LENGTH (11 px caps over 13 px mono
+/// HH:MM:SS:FF) and, right, the hint, which is true: keys I and O set In and Out at the playhead (`mark_keys`).
+/// The hint goes while the timeline is locked and with no clip, where the values are quiet zeros. Export lives in the header.
+pub fn view_labels(s: AppState, mut v: ui.View<Msg>) {
+    let rule = v.style(ui.Style { bg: .Some(c_border()) })
+    v.col("footer", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(64.0), pad: ui.Insets { bottom: 0.0 } }) { mut v =>
+        v.rect("footer_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: rule })
+        v.col("footer_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { top: 7.0 } }) { mut v => footer_row(s.clone(), mut v) }
+    }
+}

@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+// Export plan (spec section 4): copy iff `in` is on or just after a keyframe and the codec is h264.
+// tclip() lives in strip_tests.blood (h264, 15 fps: one frame period = 66 ms).
+
+fn eclip(vcodec: str, fps_num: u32) -> Clip {
+    Clip {
+        path: "/v/a.mp4", size: 1, mtime: 2, duration_ms: 3000, width: 320, height: 180,
+        fps_num, fps_den: 1, has_audio: true, vcodec: vcodec.clone(),
+    }
+}
+
+fn eplan(c: Clip, in_ms: u64, out_ms: u64, keys: Vec<u64>) -> ExportPlan {
+    export_plan(c, Trim.make(in_ms, out_ms, 3000), keys, "/v/a-trim.mp4")
+}
+
+test "export_plan_keyframe_copy" {
+    let p = eplan(eclip("h264", 15), 1000, 2000, [0, 1000, 2000])
+    assert p.mode == ExportMode.Copy && p.in_ms == 1000 && p.out_ms == 2000
+    assert p.out_path == "/v/a-trim.mp4" && p.part_path == "/v/a-trim.mp4.part"
+    assert p.late_end
+    // just after a keyframe (inside one frame period, 66 ms) still copies; a copy is always "may end late"
+    let q = eplan(eclip("h264", 15), 1060, 2500, [0, 1000, 2000])
+    assert q.mode == ExportMode.Copy && q.late_end
+}
+
+test "export_plan_mid_gop_reencode_reason" {
+    let p = eplan(eclip("h264", 15), 500, 2500, [0, 1000, 2000])
+    assert p.mode == ExportMode.Reencode
+    assert p.reason == "in 500 ms is 500 ms after keyframe 0"
+    let q = eplan(eclip("h264", 15), 1067, 2500, [0, 1000, 2000])
+    assert q.mode == ExportMode.Reencode && q.reason == "in 1067 ms is 67 ms after keyframe 1000"
+}
+
+test "export_plan_empty_keyframes_reencode" {
+    let p = eplan(eclip("h264", 15), 500, 2500, [])
+    assert p.mode == ExportMode.Reencode && p.reason == "no keyframe list"
+    // only keyframes after `in`: nothing at or before it
+    let q = eplan(eclip("h264", 15), 500, 2500, [1000])
+    assert q.mode == ExportMode.Reencode
+}
+
+test "export_plan_in_zero_copy" {
+    assert eplan(eclip("h264", 15), 0, 2000, []).mode == ExportMode.Copy
+    assert eplan(eclip("h264", 0), 0, 2000, [0]).mode == ExportMode.Copy
+}
+
+test "export_plan_non_h264_reencode" {
+    let p = eplan(eclip("hevc", 15), 0, 2000, [0, 1000])
+    assert p.mode == ExportMode.Reencode && p.reason == "codec hevc cannot be copied"
+    assert eplan(eclip("vp9", 15), 1000, 2000, [1000]).mode == ExportMode.Reencode
+}

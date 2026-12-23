@@ -1,0 +1,8 @@
+namespace blood_video_editor
+
+/// One transition: the export lock drops what it must, then the feature step.
+/// `now_ms` is passed in by the loop (from Clock); edit/ never reads a clock or starts a process.
+pub fn step(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effect>) {
+    if export_blocks(state.export.clone(), msg.clone()) { return (state, []) }
+    step_feature(state, msg, now_ms)
+}

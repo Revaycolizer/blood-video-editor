@@ -1,0 +1,44 @@
+namespace blood_video_editor
+
+/// FNV-1a 64 over bytes (wrapping multiply).
+@overflow(wrap)
+pub fn fnv1a64(d: [u8]) -> u64 {
+    let h: u64 = 14695981039346656037
+    let i: u64 = 0
+    while i < d.len() {
+        h = (h ^ d[i].to_u64()) * 1099511628211
+        i = i + 1
+    }
+    h
+}
+
+/// 16 lowercase hex digits, zero padded.
+pub fn hex16(x: u64) -> str {
+    let digits = "0123456789abcdef"
+    let out = ""
+    let shift: u64 = 60
+    let k: u64 = 0
+    while k < 16 {
+        let nib = (x >> shift) & 15
+        out = "${out}${digits[nib..nib + 1]}"
+        shift = if shift >= 4 { shift - 4 } else { 0 }
+        k = k + 1
+    }
+    out
+}
+
+/// `fnv1a64(path 0 size 0 mtime)` as 16 hex + `-NxWxH`. Same file and geometry: same key; any change: new key.
+pub fn cache_key(clip: Clip, strip: Strip) -> str {
+    let b = std.bytes.Bytes.new()
+    b.push_str(clip.path)
+    b.push_byte(0)
+    b.push_u64(clip.size)
+    b.push_byte(0)
+    b.push_i64(clip.mtime)
+    "${hex16(fnv1a64(b.view_of()))}-${strip.n}x${strip.tile_w}x${strip.tile_h}"
+}
+
+/// `<cache_dir(base)>/<key>.rgba`. `base` is an argument; this never reads the environment.
+pub fn cache_file(clip: Clip, strip: Strip, base: str) -> str {
+    std.path.join(cache_dir(base), "${cache_key(clip, strip)}.rgba")
+}

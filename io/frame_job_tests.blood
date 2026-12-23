@@ -1,0 +1,69 @@
+namespace blood_video_editor
+
+// Frame job over Proc.Fake + Store (MemFs). The fake spawns no ffmpeg: a finished ffmpeg is a `.part` the
+// test seeds; the job must check its size (w*h*4), read it, and remove it.
+
+fn fclip() -> Clip { tclip("/v/a.mp4", 100, 200, 320, 180, 3000) }
+
+fn fpart() -> str { frame_part("/cache", 1) }
+
+fn flen() -> u64 { 640 * 360 * 4 }
+
+fn fseed(path: str, n: u64) needs { std.sys.Fs } fails { std.sys.IoError } {
+    std.sys.Fs.make_dir_all(cache_dir("/cache"))?
+    std.sys.Fs.write(path, std.bytes.Bytes.into_vec(std.bytes.Bytes.zeroed(n)))?
+}
+
+fn fseed_q(path: str, n: u64) needs { std.sys.Fs } {
+    try { fseed(path, n)? } catch { _ => assert false }
+}
+
+fn fgot(p: FramePoll) -> u64 { match p { .Ready(i) => i.bytes.len(), _ => 0 } }
+fn fwhy(p: FramePoll) -> str { match p { .Failed(e) => user_text(e), _ => "" } }
+
+test "frame_job_one_spawn_per_frame" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        fseed(fpart(), flen())?
+        let t = Table.new()
+        let r = frame_run(mut t, fclip(), 1234, fpart(), "/cache")
+        assert Table.spawn_count(t) == 1
+        Table.close(move t)
+        assert fgot(r.clone()) == flen()
+        match r { .Ready(i) => { assert i.w == 640 && i.h == 360 }, _ => assert false }
+        assert !Store.exists(fpart())
+    }
+}
+
+test "frame_job_fail_clean" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        // ffmpeg exit 1: failure, temp removed; the model keeps its last frame on FrameFailed
+        fseed(fpart(), 7)?
+        let t = Table.new()
+        Table.script(mut t, [], 1)
+        let r = frame_run(mut t, fclip(), 5, fpart(), "/cache")
+        assert fwhy(r) == "preview failed" && !Store.exists(fpart())
+        // exit 0 but the wrong size is a failure too
+        fseed_q(fpart(), flen() - 1)
+        let r2 = frame_run(mut t, fclip(), 5, fpart(), "/cache")
+        assert fwhy(r2) == "preview failed" && !Store.exists(fpart())
+        // no file at all
+        let r3 = frame_run(mut t, fclip(), 5, fpart(), "/cache")
+        assert fwhy(r3) == "preview failed"
+        Table.script(mut t, [], 127)
+        let r4 = frame_run(mut t, fclip(), 5, fpart(), "/cache")
+        Table.close(move t)
+        assert fwhy(r4) == "ffmpeg is missing: install it"
+    }
+}
+
+test "frame_abort_removes_part" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        fseed(fpart(), 10)?
+        let t = Table.new()
+        Table.script(mut t, ["x"], 0)
+        let j = frame_start(mut t, fclip(), 9, fpart(), "/cache")
+        frame_abort(mut t, j)
+        Table.close(move t)
+        assert !Store.exists(fpart())
+    }
+}

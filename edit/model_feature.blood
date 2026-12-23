@@ -1,0 +1,31 @@
+namespace blood_video_editor
+
+// Forwards each message to its sub-module's step_x; the other sub-states ride along untouched.
+pub fn step_feature(move s0: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effect>) {
+    let state = if clears_ring(msg.clone()) { with_ring(s0, FocusState.new()) } else { s0 }
+    match msg {
+        .Open(m) => {
+            // a clip that opens ends the old clip's export result (Retry, failure text); a failed open keeps it
+            let ex = if m is OpenMsg.Probed(_) { ExportState.Idle } else { state.export }
+            let (o, fx) = step_open(state.open, m)
+            (AppState { open: o, strip: state.strip, trim: state.trim, export: ex, focus: state.focus, home: state.home }, fx)
+        }
+        .Strip(m) => {
+            let (st, fx) = step_strip(state.strip, m.clone())
+            (AppState { open: state.open, strip: st, trim: state.trim, export: state.export, focus: state.focus, home: state.home }, fx)
+        }
+        .Trim(m) => {
+            let (t, fx) = step_trim(state.trim, m.clone(), now_ms)
+            (AppState { open: state.open, strip: state.strip, trim: t, export: state.export, focus: state.focus, home: state.home }, fx)
+        }
+        .Export(m) => {
+            let (e, fx) = step_export(state.export, m, export_ready(state.open.clone(), state.trim.clone()))
+            (AppState { open: state.open, strip: state.strip, trim: state.trim, export: e, focus: state.focus, home: state.home }, fx)
+        }
+        .Focus(m) => {
+            let f = step_focus(state.focus.clone(), m, ring_order(state.clone()))
+            (with_ring(state, f), [])
+        }
+        .Tick => (state, [])
+    }
+}

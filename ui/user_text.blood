@@ -1,0 +1,23 @@
+namespace blood_video_editor
+
+/// Every user-derived string (clip name, failure reason) is drawn through here: control characters are
+/// dropped and the text is cut to 120 bytes (O10).
+pub fn user_label(mut v: ui.View<Msg>, s: str, style: ui.StyleId) {
+    v.label_styled(sanitize_text(s, 120), style)
+}
+
+/// The last path component, as a copy. A path without a slash is returned whole.
+pub fn file_base(path: str) -> str {
+    let i = path.len()
+    while i > 0 {
+        if path.byte(i - 1) == 47u8 { return path[i..path.len()].clone() }
+        i = i - 1
+    }
+    path.clone()
+}
+
+/// A clip name: control characters dropped, then cut by estimated width to `max_px` (the extension stays), so it
+/// never pushes Open and Export out of the header or runs past the Details card.
+pub fn user_name(mut v: ui.View<Msg>, s: str, max_px: u64, style: ui.StyleId) {
+    v.label_styled(fit_name(sanitize_text(s, 400), max_px), style)
+}

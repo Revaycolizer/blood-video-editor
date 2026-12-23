@@ -1,0 +1,23 @@
+namespace blood_video_editor
+
+/// BVE_OPEN: a dialog that answers at once with the path main queued through `Table.script` (the queue is
+/// only read by Proc.Fake, so Proc.Live never sees it). No child is spawned.
+pub layer Dialog.Fixed: Dialog {
+    fn start(mut t: Table) -> Pending {
+        let first: Vec<str> = if t.qc.len() > 0 { try { t.qc.remove(0)? } catch { _ => [] } } else { [] }
+        let code = if t.qx.len() > 0 { try { t.qx.remove(0)? } catch { _ => 0 } } else { 0 }
+        let path = if code == 0 && first.len() > 0 { first[0].clone() } else { "" }
+        Pending { h: Handle { id: 0 }, text: path }
+    }
+
+    fn poll(mut t: Table, mut p: Pending) -> Poll {
+        if p.text.len() > 0 { .Picked(p.text.clone()) } else { .Cancelled }
+    }
+}
+
+/// BVE_OPEN: opens the queued path (Open, then the Tick that reads the answer) on the loop's own sink, once the first
+/// frame is drawn, so the strip's clock starts after the window exists and `strip_ms` is the strip, not the start-up.
+pub fn App.open_now(mut a: App, mut c: ui.Cmds<Msg>) needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    on(mut a, Msg.Open(OpenMsg.Open), mut c)
+    on(mut a, Msg.Tick, mut c)
+}

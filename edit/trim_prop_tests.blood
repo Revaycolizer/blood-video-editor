@@ -1,0 +1,25 @@
+namespace blood_video_editor
+
+// The ONE property test (spec section 8, item 2): arbitrary u64 moves never break the trim invariant.
+
+fn holds(t: Trim, dur: u64) -> bool {
+    t.start() < t.end() && t.end() - t.start() >= MIN_SPAN && t.end() <= dur
+}
+
+test "trim_property_in_before_out" {
+    verify.property(seed: 494, trials: 200) { mut t =>
+        let dur = t.uint_span(1000, 7_200_000)
+        let tr = Trim.full(tclip("/x", 1, 1, 320, 180, dur))
+        let ok = holds(tr.clone(), dur)
+        let n = t.uint_span(1, 24)
+        let i: u64 = 0
+        while i < n {
+            let ms = t.draw<u64>()
+            let which = t.draw<u64>() % 2
+            tr = if which == 0 { tr.move_in(ms, dur) } else { tr.move_out(ms, dur) }
+            ok = ok && holds(tr.clone(), dur)
+            i = i + 1
+        }
+        ok
+    }
+}

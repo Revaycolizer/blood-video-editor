@@ -1,0 +1,53 @@
+namespace blood_video_editor
+
+/// The selection locks to 55% alpha while an export runs (mockup-export.png); the model already ignores presses and
+/// keys (`export_blocks`).
+pub fn zone_alpha(exporting: bool) -> f32 { if exporting { 0.55 } else { 1.0 } }
+
+/// The zone (1112x127), back to front: lanes, clip row, ruler, the scrub target over both, scrim and accent lines,
+/// playhead, the two handles, the dragged handle's chip and the keyboard ring. Built only through named fns.
+fn zone(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    v.stack("zone", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H) }) { mut v =>
+        view_lanes(mut v)
+        if s.trim.trim.is_some() || s.open.clip.is_some() || s.open.phase == Phase.Probing { view_clip_layer(s.clone(), img, mut v) }
+        view_ruler(s.clone(), mut v)
+        view_scrub(s.clone(), mut v)
+        view_scrim(s.clone(), mut v)
+        view_playhead(s.clone(), mut v)
+        view_handles(s.clone(), mut v)
+        view_chip(s.clone(), mut v)
+        view_zone_rings(s, mut v)
+    }
+}
+
+fn view_clip_layer(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    v.col("clip_layer", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: TRACK_X, top: CLIP_Y } }) { mut v =>
+        view_strip(s, img, mut v)
+    }
+}
+
+/// The timeline panel (4,456 1112x220), always at the same place and size: caption (with the lock note while
+/// exporting), the zone, the footer. Empty (no clip, failed open): the lanes and the rule.
+pub fn view_trim(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    let note = if moving_export(s.export.clone()) { "Timeline locked during export" } else { "" }
+    panel_titled(mut v, "timeline", "Timeline", note, TL_W, TL_H, |mut v| { timeline_body(s, img, mut v) })
+}
+
+fn timeline_body(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    v.col("trim_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        zone(s.clone(), img, mut v)
+        spare_lane(mut v)
+        view_labels(s, mut v)
+    }
+}
+
+/// The height the Player does not need goes to the timeline: an empty track lane under the clip (header and track,
+/// the same #0f1216 as the V1 lane), like the empty track area of Resolve and Premiere. It holds nothing.
+fn spare_lane(mut v: ui.View<Msg>) {
+    let lane = v.style(ui.Style { bg: .Some(c_lane()) })
+    let head = v.style(ui.Style { bg: .Some(c_lane()), radius: R4 })
+    v.row("spare", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S8, pad: ui.Insets { left: 4.0, right: 8.0, bottom: S8 } }) { mut v =>
+        v.rect("spare_h", ui.Box { w: ui.Sizing.fixed(56.0), h: ui.Sizing.Fill, style: head })
+        v.rect("spare_t", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, style: lane })
+    }
+}

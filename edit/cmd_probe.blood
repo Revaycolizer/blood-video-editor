@@ -1,0 +1,20 @@
+namespace blood_video_editor
+
+// Argument lists only, never a shell string. argv[0] always comes from io/paths.
+
+/// A path that starts with `-` would be read as an option: make it relative.
+fn safe_path(path: str) -> str {
+    if path.starts_with("-") { "./${path}" } else { path.clone() }
+}
+
+pub fn probe_argv(path: str) -> Vec<str> {
+    [
+        ffprobe_path(), "-v", "error", "-show_entries",
+        "format=duration:stream=codec_type,codec_name,width,height,r_frame_rate",
+        "-of", "json", safe_path(path),
+    ]
+}
+
+pub fn zenity_argv() -> Vec<str> {
+    [zenity_path(), "--file-selection", "--file-filter=Video | *.mp4 *.mov *.mkv"]
+}

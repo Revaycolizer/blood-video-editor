@@ -1,0 +1,26 @@
+namespace blood_video_editor
+
+test "probe_argv_special_chars" {
+    let want = [ffprobe_path(), "-v", "error", "-show_entries",
+        "format=duration:stream=codec_type,codec_name,width,height,r_frame_rate",
+        "-of", "json", "/v/a b\"c;d$(x).mp4"]
+    assert probe_argv("/v/a b\"c;d$(x).mp4") == want
+}
+
+test "probe_argv_leading_dash" {
+    let a = probe_argv("-evil.mp4")
+    assert a[a.len() - 1] == "./-evil.mp4"
+    assert a[0] == ffprobe_path()
+}
+
+test "zenity_argv_filter" {
+    let z = zenity_argv()
+    assert z == [zenity_path(), "--file-selection", "--file-filter=Video | *.mp4 *.mov *.mkv"]
+}
+
+test "ffmpeg_path_single_source" {
+    assert ffmpeg_path().ends_with("/ffmpeg")
+    assert ffmpeg_path().starts_with("/")
+    assert probe_argv("x.mp4")[0] == ffprobe_path()
+    assert zenity_argv()[0] == zenity_path()
+}

@@ -1,0 +1,48 @@
+namespace blood_video_editor
+
+// Every failure the app can show in its status line (spec section 7).
+pub enum AppError {
+    ZenityMissing,
+    DialogFailed,
+    CannotRead,
+    NoVideoTrack,
+    BadDuration,
+    ProbeSpawn,
+    ProbeTimeout,
+    FfmpegMissing,
+    StripFailed,
+    CacheUnwritable,
+    FrameFailed,
+    ExportFailed(str),
+    DiskFull,
+    Cancelled,
+}
+
+pub fn user_text(e: AppError) -> str {
+    match e {
+        .ZenityMissing => "file dialog needs zenity: install it"
+        .DialogFailed => "file dialog failed"
+        .CannotRead => "cannot read file"
+        .NoVideoTrack => "no video track"
+        .BadDuration => "unreadable duration"
+        .ProbeSpawn => "cannot start ffprobe"
+        .ProbeTimeout => "reading the file timed out"
+        .FfmpegMissing => "ffmpeg is missing: install it"
+        .StripFailed => "no thumbnails"
+        .CacheUnwritable => "thumbnail cache not writable"
+        .FrameFailed => "preview failed"
+        .ExportFailed(why) => "export failed: ${why}"
+        .DiskFull => "disk full"
+        .Cancelled => "export cancelled"
+    }
+}
+
+/// The reason shown after "Export failed: ": the model's text without its "export failed: " lead and, when ffmpeg
+/// gave a stderr line, without the "ffmpeg exit N: " code (the code stays when there is no line).
+pub fn export_reason(why: str) -> str {
+    let rest = if why.starts_with("export failed: ") { why[15..why.len()].clone() } else { why.clone() }
+    if !rest.starts_with("ffmpeg exit ") { return rest }
+    let i: u64 = 12
+    while i < rest.len() && rest.byte(i) >= 48u8 && rest.byte(i) <= 57u8 { i = i + 1 }
+    if i + 2 < rest.len() && rest.byte(i) == 58u8 && rest.byte(i + 1) == 32u8 { rest[i + 2..rest.len()].clone() } else { rest }
+}

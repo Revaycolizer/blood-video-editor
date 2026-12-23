@@ -1,0 +1,34 @@
+namespace blood_video_editor
+
+/// The whole app state, one sub-state per feature. Pure data: no ui, no process.
+pub struct AppState {
+    pub open: OpenState,
+    pub strip: StripState,
+    pub trim: TrimState,
+    pub export: ExportState,
+    pub focus: FocusState,
+    /// `$HOME`, read once in main: the views write it as `~` (empty: paths are shown as they are).
+    pub home: str,
+}
+
+pub enum Msg {
+    Open(OpenMsg),
+    Strip(StripMsg),
+    Trim(TrimMsg),
+    Export(ExportMsg),
+    Focus(FocusMsg),
+    Tick,
+}
+
+pub fn AppState.new() -> AppState {
+    AppState {
+        open: OpenState.new(), strip: StripState.Idle, trim: TrimState.new(),
+        export: ExportState.Idle, focus: FocusState.new(), home: "",
+    }
+}
+
+/// True while anything works or animates, so the loop keeps its timer. Each feature ORs in its own `moving_x`;
+/// nothing else ever asks for a tick, so an idle window arms none. `now_ms` comes from the loop's Clock.
+pub fn moving(s: AppState, now_ms: u64) -> bool {
+    moving_open(s.open) || moving_strip(s.strip) || moving_trim(s.trim) || moving_export(s.export)
+}

@@ -1,0 +1,33 @@
+namespace blood_video_editor
+
+// HH:MM:SS:FF timecode at the clip's own frame rate, frame numbers, and the small text-fit helpers of the new panels.
+
+test "format_tc_at_clip_fps" {
+    // 24 fps: 7 s 12 f is frame 180 (the mockup's "Frame 180"); 19.8 s is 00:00:19:19
+    assert frame_index(7500, 24, 1) == 180 && fmt_tc(7500, 24, 1) == "00:00:07:12"
+    assert fmt_tc(19_800, 24, 1) == "00:00:19:19" && fmt_tc(0, 24, 1) == "00:00:00:00"
+    // 15 fps and 30000/1001: the base is the rounded rate, frames never reach it
+    assert fmt_tc(3000, 15, 1) == "00:00:03:00" && fmt_tc(2933, 15, 1) == "00:00:02:13"
+    assert fps_base(30000, 1001) == 30 && fmt_tc(1_001_000, 30000, 1001) == "00:16:40:00"
+    // hours roll over; no fps known falls back to 24
+    assert fmt_tc(3_661_000, 25, 1) == "01:01:01:00" && fmt_tc(1000, 0, 0) == "00:00:01:00" && frame_index(1000, 0, 0) == 24
+}
+
+test "format_ratio_text" {
+    assert ratio_text(1280, 720) == "16:9" && ratio_text(640, 480) == "4:3" && ratio_text(1080, 1920) == "9:16"
+    assert ratio_text(1918, 1080) == "1.77:1" && ratio_text(0, 0) == ""
+}
+
+test "text_fit_wraps_and_shortens" {
+    let w = wrap_lines("Drag the handles on the timeline to change the range.", 24, 3)
+    assert w.len() == 3 && w[0] == "Drag the handles on the" && w[1] == "timeline to change the" && w[2] == "range."
+    let t = wrap_lines("aaa bbb ccc ddd eee", 7, 2)
+    assert t.len() == 2 && t[0] == "aaa bbb" && t[1] == "ccc..."
+    let h = wrap_lines("abcdefghijklmnop", 6, 5)
+    assert h.len() == 3 && h[0] == "abcdef" && h[2] == "mnop"
+    assert wrap_lines("", 10, 2).len() == 0
+    assert short_path("/v/a.mp4", 20) == "/v/a.mp4" && short_path("/m/u/Videos/clip-trim.mp4", 16) == "...clip-trim.mp4"
+    // middle ellipsis: the first folder, "...", the trailing folders
+    let m = mid_path("/m/u/projects/x/scratch/tmp/critw/a", 24)
+    assert m == "/m/.../tmp/critw/a" && mid_path("/v/a", 24) == "/v/a" && mid_path("/m/abcdefghijklmnopqrstuvwxyz", 12).len() <= 12
+}

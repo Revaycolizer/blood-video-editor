@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+// The last stderr line of a failed ffmpeg, cut for the status line; pure.
+
+fn rep(s: str, n: u64) -> str {
+    let out = ""
+    let i: u64 = 0
+    while i < n {
+        out.push(s)
+        i = i + 1
+    }
+    out
+}
+
+/// "ok\n" + ESC + "[31mbad" + DEL + BEL + "\n"
+fn ctl() -> str {
+    let b: Vec<u8> = [111u8, 107u8, 10u8, 27u8, 91u8, 51u8, 49u8, 109u8, 98u8, 97u8, 100u8, 127u8, 7u8, 10u8]
+    try { std.text.from_utf8(b)? } catch { _ => "" }
+}
+
+test "stderr_last_line_skips_blank_and_trailing_newlines" {
+    assert last_line("first\nPermission denied\n\n", 80) == "Permission denied"
+    assert last_line("one line", 80) == "one line"
+    assert last_line("", 80) == "" && last_line("\n \r\n", 80) == ""
+    assert last_line("old\r\nnew\r\n", 80) == "new"
+}
+
+test "stderr_last_line_is_sanitised_and_bounded" {
+    assert last_line(ctl(), 80) == "[31mbad"
+    assert last_line("x\n${rep("e", 300)}\n", 80).len() == 80
+    // a cut never splits a multi-byte character (100 x 2 bytes, max 81 keeps 80)
+    assert last_line(rep("é", 100), 81).len() == 80
+}
+
+test "stderr_tail_keeps_the_end_on_a_char_boundary" {
+    assert tail_of("abcdef", 3) == "def" && tail_of("abc", 10) == "abc"
+    assert tail_of("aéé", 3) == "é"
+}
