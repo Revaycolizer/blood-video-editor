@@ -1,0 +1,23 @@
+namespace blood_video_editor
+
+/// Header, 48 px (ui-reference 5.1): title, clip name (quiet), a keyed slot for the Ambient switch (T5.3
+/// fills it), and a ghost Open button 36 high.
+pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
+    let title = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
+    let quiet = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+    let ghost = v.style(ui.Style {
+        border_w: 1.0, border: .Some(c_border()), radius: R6, color: .Some(c_text()),
+        hover_bg: .Some(c_raised()), pressed_bg: .Some(c_border()),
+        font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S16, S8),
+    })
+    v.row("header", ui.Box { h: ui.Sizing.fixed(48.0), gap: S12, align: ui.Align.Center }) { mut v =>
+        v.label_styled("Blood Cut", title)
+        match s.open.clip.clone() {
+            .Some(c) => user_label(mut v, file_base(c.path), quiet)
+            .None => {}
+        }
+        v.space()
+        v.rect("ambient_slot", ui.Box { w: ui.Sizing.Hug, h: ui.Sizing.Hug })
+        v.button_box("open", "Open", ui.Sizing.Hug, ui.Sizing.fixed(36.0), ghost, Msg.Open(OpenMsg.Open))
+    }
+}

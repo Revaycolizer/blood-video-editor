@@ -1,0 +1,21 @@
+namespace blood_video_editor
+
+/// The whole window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
+/// failed, then the stage chosen by phase. Draw only; no logic beyond layout.
+pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme) {
+    let root = v.style(ui.Style { bg: .Some(c_bg()) })
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S16, pad: ui.Insets.all(S20), style: root }
+    v.col("root", box) { mut v =>
+        view_header(s, mut v)
+        let has_clip = s.open.clip.is_some()
+        match s.open.phase.clone() {
+            .NoClip => view_empty(mut v)
+            .Probing => view_info(s, mut v)
+            .Ready => view_info(s, mut v)
+            .Failed(why) => {
+                view_status(why, mut v)
+                if has_clip { view_info(s, mut v) } else { view_empty(mut v) }
+            }
+        }
+    }
+}

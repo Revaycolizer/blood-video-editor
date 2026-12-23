@@ -1,0 +1,66 @@
+namespace blood_video_editor
+
+// View tests: the draw runs on a real ui.View (and once through a headless Scene); text is read back from the decl.
+
+fn clip_at(path: str) -> Clip {
+    Clip {
+        path: path.clone(), size: 5_242_880, mtime: 2, duration_ms: 3000, width: 320, height: 180,
+        fps_num: 15, fps_den: 1, has_audio: true, vcodec: "h264",
+    }
+}
+
+fn state_with(clip: Clip) -> AppState {
+    let s = AppState.new()
+    s.open = OpenState { phase: .Ready, clip: .Some(clip.clone()) }
+    s
+}
+
+fn drawn(s: AppState) -> ui.View<Msg> {
+    let v = ui.View.empty<Msg>(1120.0, 680.0)
+    view_main(s, mut v, ui.Theme.dark())
+    v.finish_build()
+    v
+}
+
+fn all_text(v: ui.View<Msg>) -> str { std.bytes.to_str(v.decl.bytes[0..v.decl.bytes.len()]) ?? "" }
+
+fn is_open_msg(m: Msg) -> bool {
+    match m {
+        .Open(OpenMsg.Open) => true
+        _ => false
+    }
+}
+
+test "ui_empty_state_draws" {
+    let v = drawn(AppState.new())
+    let t = all_text(v)
+    assert t.contains("Open a clip to begin") && t.contains("MP4, MOV, MKV, WebM")
+    assert t.contains("Blood Cut") && t.contains("No clip") && t.contains("Export")
+    // the same draw runs through the real engine on a headless window
+    let sh = ui.FakeShell {}
+    let w = ui.Scene.open<Msg>(64, 1120.0, 680.0)
+    let _ = w.step_with(AppState.new(), mut sh, ui.OutlineText {}, |s, mut v| { view_main(s, mut v, ui.Theme.dark()) })
+    assert sh.presented == 1 && sh.runs > 0
+}
+
+test "ui_open_button_present" {
+    let v = drawn(AppState.new())
+    assert all_text(v).contains("Open clip")
+    assert v.msgs.len() == 2 && is_open_msg(v.msgs[0]) && is_open_msg(v.msgs[1])
+    let r = drawn(state_with(clip_at("/v/a.mp4")))
+    assert r.msgs.len() == 1 && is_open_msg(r.msgs[0])
+}
+
+test "ui_info_formats_clip" {
+    let c = clip_at("/v/a\nb\u{1b}[31m.mp4")
+    let t = all_text(drawn(state_with(c.clone())))
+    assert t.contains(fmt_duration(c.duration_ms)) && t.contains(fmt_size(c.size))
+    assert t.contains("ab[31m.mp4") && t.contains("320x180")
+    let v = drawn(state_with(c))
+    let n = v.decl.bytes.len()
+    for i in 0..n { assert v.decl.bytes[i] >= 32 && v.decl.bytes[i] != 127 }
+    let f = AppState.new()
+    f.open = OpenState { phase: .Failed("cannot read file"), clip: .None }
+    let ft = all_text(drawn(f))
+    assert ft.contains("cannot read file") && ft.contains("!")
+}

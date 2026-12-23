@@ -1,0 +1,37 @@
+namespace blood_video_editor
+
+/// Frames per second with at most one decimal: 15/1 -> "15", 30000/1001 -> "29.9".
+fn fmt_fps(n: u32, d: u32) -> str {
+    let t = n.to_u64() * 10 / d.to_u64()
+    if t % 10 == 0 { "${t / 10}" } else { "${t / 10}.${t % 10}" }
+}
+
+fn clip_line(c: Clip) -> str {
+    let fps = if c.fps_num > 0 && c.fps_den > 0 { "  ${fmt_fps(c.fps_num, c.fps_den)} fps" } else { "" }
+    let audio = if c.has_audio { "audio" } else { "no audio" }
+    "${fmt_duration(c.duration_ms)}  ${fmt_size(c.size)}  ${c.width}x${c.height}${fps}  ${audio}"
+}
+
+fn info_card(s: AppState, mut v: ui.View<Msg>) {
+    let name = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
+    let line = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_quiet())
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S8, pad: ui.Insets.all(S24), justify: ui.Justify.Center }
+    v.col("info_in", box) { mut v =>
+        match s.open.clip.clone() {
+            .Some(c) => {
+                user_label(mut v, file_base(c.path), name)
+                v.label_styled(clip_line(c), line)
+            }
+            .None => v.label_styled("Reading clip", name)
+        }
+    }
+}
+
+/// Clip information while the strip is not built yet: name, then duration, size, frame size, fps, audio.
+/// While probing with no clip it shows "Reading clip".
+pub fn view_info(s: AppState, mut v: ui.View<Msg>) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, justify: ui.Justify.Center }
+    v.col("stage", box) { mut v =>
+        panel(mut v, "info", ui.Sizing.fixed(560.0), ui.Sizing.fixed(112.0), |mut v| { info_card(s, mut v) })
+    }
+}

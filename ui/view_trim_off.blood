@@ -1,0 +1,24 @@
+namespace blood_video_editor
+
+fn trim_off_body(mut v: ui.View<Msg>) {
+    let quiet = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+    let note = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
+    let off = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_faint())
+    let well = v.style(ui.Style { bg: .Some(c_raised()), radius: R6 })
+    let page = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets.all(S16), justify: ui.Justify.SpaceBetween }
+    let foot = ui.Box { h: ui.Sizing.Hug, align: ui.Align.Center, justify: ui.Justify.SpaceBetween }
+    let btn = ui.Box { w: ui.Sizing.fixed(120.0), h: ui.Sizing.fixed(36.0), align: ui.Align.Center, justify: ui.Justify.Center, style: well }
+    v.col("trim_in", page) { mut v =>
+        v.label_styled("No clip", quiet)
+        v.row("trim_foot", foot) { mut v =>
+            v.label_styled("Open a clip to enable Export", note)
+            v.col("export_off", btn) { mut v => v.label_styled("Export", off) }
+        }
+    }
+}
+
+/// The trim panel before a clip is open (ui-reference section 7 Empty): 50% alpha, "No clip", and an Export
+/// that is disabled (no message, faint ink) with its reason written next to it.
+pub fn view_trim_off(mut v: ui.View<Msg>) {
+    panel_at(mut v, "trim_off", ui.Sizing.Fill, ui.Sizing.fixed(168.0), 0.5, |mut v| { trim_off_body(mut v) })
+}

@@ -1,0 +1,80 @@
+namespace blood_video_editor
+
+/// Loop-owned state around the pure model: the child table (Proc), the open dialog being polled, and
+/// `tick_armed`: one pending Tick at most (set when armed, cleared when that Tick is handled).
+pub struct Loop { pub table: Table, pub dialog: Option<Pending>, pub tick_armed: bool }
+pub struct App { pub st: AppState, pub lp: Loop }
+
+pub fn App.new() -> App {
+    App { st: AppState.new(), lp: Loop { table: Table.new(), dialog: .None, tick_armed: false } }
+}
+
+/// Aborts any child still running and drops the table.
+pub fn App.close(move a: App) needs { std.sys.Process } {
+    let App { st: _, lp } = move a
+    let Loop { table, dialog: _, tick_armed: _ } = move lp
+    Table.close(move table)
+}
+
+/// One effect. A probe is one ffprobe through Proc and its result comes back as the next message.
+fn run_effect(mut a: App, e: Effect, mut more: Vec<Msg>) needs { Dialog, Proc, std.sys.Fs } {
+    match e {
+        .PickFile => {
+            if a.lp.dialog.is_none() { a.lp.dialog = .Some(Dialog.start(mut a.lp.table)) }
+        }
+        .Probe(path) => {
+            let m = try { OpenMsg.Probed(probe_clip(mut a.lp.table, path.clone())?) } catch { err => OpenMsg.ProbeFailed(err) }
+            more.push(Msg.Open(m))
+        }
+        .ShowError(_) => {}
+    }
+}
+
+/// Reads the open dialog without blocking; its answer becomes an Open message.
+fn poll_dialog(mut a: App, mut more: Vec<Msg>) needs { Dialog, Proc } {
+    let slot = std.mem.replace(mut a.lp.dialog, .None)
+    match slot {
+        .None => {}
+        .Some(p) => {
+            let r = Dialog.poll(mut a.lp.table, mut p)
+            match r {
+                .Waiting => { a.lp.dialog = .Some(p) }
+                .Picked(path) => more.push(Msg.Open(OpenMsg.Picked(path)))
+                .Cancelled => more.push(Msg.Open(OpenMsg.Cancelled))
+                .Missing => more.push(Msg.Open(OpenMsg.Missing))
+            }
+        }
+    }
+}
+
+/// Next Tick: FRAME_MS while something moves; DIALOG_POLL_MS while only a dialog waits; none when idle.
+fn arm(mut a: App, mut cmds: ui.Cmds<Msg>, now_ms: u64) {
+    if a.lp.tick_armed { return }
+    let wait = if moving(a.st, now_ms) { FRAME_MS } else if a.lp.dialog.is_some() { DIALOG_POLL_MS } else { 0 }
+    if wait == 0 { return }
+    cmds.after(std.time.millis(wait.to_i64()), Msg.Tick)
+    a.lp.tick_armed = true
+}
+
+/// The update function: reads the Clock once, steps the model for the message and for each message its
+/// effects produce, then arms the timer.
+pub fn on(mut a: App, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Dialog, Proc, std.sys.Clock, std.sys.Fs } {
+    let now_ms = std.sys.Clock.now() / 1_000_000
+    let todo: Vec<Msg> = []
+    if msg is .Tick {
+        a.lp.tick_armed = false
+        todo.push(Msg.Tick)
+        poll_dialog(mut a, mut todo)
+    } else {
+        todo.push(move msg)
+    }
+    let i: u64 = 0
+    while i < todo.len() {
+        let st = std.mem.replace(mut a.st, AppState.new())
+        let (ns, fx) = step(move st, todo[i].clone(), now_ms)
+        a.st = ns
+        for e in fx { run_effect(mut a, e, mut todo) }
+        i = i + 1
+    }
+    arm(mut a, mut cmds, now_ms)
+}

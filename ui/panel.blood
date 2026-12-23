@@ -1,0 +1,20 @@
+namespace blood_video_editor
+
+/// Panel (ui-reference section 4 Elevation): fill #0f1216 a0.90, 1 px #232930 border, 1 px top highlight
+/// #ffffff a0.06, radius 14. `body` is laid out over the panel; callers pad it.
+pub fn panel_at(mut v: ui.View<Msg>, key: str, w: ui.Sizing, h: ui.Sizing, opacity: f32, body: |mut ui.View<Msg>| -> ()) {
+    let st = v.style(ui.Style {
+        bg: .Some(c_panel_fill()), border_w: 1.0, border: .Some(c_border()), radius: R14, opacity,
+    })
+    let hl = v.style(ui.Style { bg: .Some(c_highlight()) })
+    v.stack(key, ui.Box { w, h, style: st }) { mut v =>
+        v.col("hl", ui.Box { h: ui.Sizing.fixed(1.0), pad: ui.Insets { left: R14, right: R14 } }) { mut v =>
+            v.rect("hl_line", ui.Box { h: ui.Sizing.fixed(1.0), style: hl })
+        }
+        body(mut v)
+    }
+}
+
+pub fn panel(mut v: ui.View<Msg>, key: str, w: ui.Sizing, h: ui.Sizing, body: |mut ui.View<Msg>| -> ()) {
+    panel_at(mut v, key, w, h, 1.0, body)
+}

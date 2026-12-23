@@ -1,0 +1,29 @@
+namespace blood_video_editor
+
+// A panel body is a closure that only calls a named fn: closures cannot nest inside a closure that is itself
+// passed to a user fn (compiler: "closure is second-class").
+fn empty_card(mut v: ui.View<Msg>) {
+    let head = v.style(ui.Style { font: ui.Font.aligned(T22, ui.FACE_LIGHT, ui.TextAlign.Center), color: .Some(c_text()) })
+    let sub = v.style(ui.Style { font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), color: .Some(c_quiet()) })
+    let primary = v.style(ui.Style {
+        bg: .Some(c_accent()), color: .Some(c_on_accent()), radius: R6,
+        hover_opacity: .Some(0.92), pressed_opacity: .Some(0.85),
+        font: ui.Font.aligned(T13, ui.FACE_SEMIBOLD, ui.TextAlign.Center), pad: ui.Insets.xy(S20, S8),
+    })
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, align: ui.Align.Center, justify: ui.Justify.Center }
+    v.col("empty_in", box) { mut v =>
+        v.label_styled("Open a clip to begin", head)
+        v.label_styled("MP4, MOV, MKV, WebM", sub)
+        v.button_box("open_clip", "Open clip", ui.Sizing.Hug, ui.Sizing.fixed(36.0), primary, Msg.Open(OpenMsg.Open))
+    }
+}
+
+/// Empty state (ui-reference section 7): centred 360x168 panel with the headline, accepted formats and the one
+/// primary button (accent fill, dark label), above the disabled trim panel.
+pub fn view_empty(mut v: ui.View<Msg>) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, justify: ui.Justify.Center }
+    v.col("stage", box) { mut v =>
+        panel(mut v, "empty", ui.Sizing.fixed(360.0), ui.Sizing.fixed(168.0), |mut v| { empty_card(mut v) })
+    }
+    view_trim_off(mut v)
+}

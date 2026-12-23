@@ -1,13 +1,29 @@
 namespace blood_video_editor
 
-pub fn greet() -> str {
-    "hello from blood_video_editor\n"
+fn env_flag(name: str) -> bool needs { std.sys.Env } {
+    if std.sys.Env.var(name) is .Some(x) { x == "1" } else { false }
 }
 
-pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
-    std.sys.Stdio.write_out(greet())?
+fn env_str(name: str) -> str needs { std.sys.Env } {
+    if std.sys.Env.var(name) is .Some(x) { x.clone() } else { "" }
 }
 
-test "greets" {
-    assert greet() == "hello from blood_video_editor\n"
+/// Wiring only. BVE_OPEN=<path> answers the open dialog with that path (no zenity); BVE_CACHE_DIR (not read yet: no
+/// consumer until the strip card, then read here only); BVE_EXIT_AFTER_FIRST_FRAME=1 and BVE_TIMING=1
+/// are for the measuring scripts.
+pub fn main() -> u8 {
+    provide { ui.WindowHost, std.sys.Host, Proc.Live } {
+        let open = env_str("BVE_OPEN")
+        let o = RunOpts { exit_first: env_flag("BVE_EXIT_AFTER_FIRST_FRAME"), timing: env_flag("BVE_TIMING") }
+        let app = App.new()
+        if open.len() > 0 {
+            Table.script(mut app.lp.table, [open.clone()], 0)
+            provide { Dialog.Fixed } {
+                App.open_now(mut app)
+                run_app("Blood Editor", 1120.0, 680.0, move app, o)
+            }
+        } else {
+            provide { Dialog.Zenity } { run_app("Blood Editor", 1120.0, 680.0, move app, o) }
+        }
+    }
 }

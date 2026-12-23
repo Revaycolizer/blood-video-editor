@@ -1,0 +1,39 @@
+namespace blood_video_editor
+
+// Design tokens (ui-reference section 4). System faces only (ui.FACE_*), one accent, no font files.
+
+// Spacing 4/8/12/16/20/24, radii 4/6/10/14, type sizes 11/13/15/22.
+pub const S4: f32 = 4.0
+pub const S8: f32 = 8.0
+pub const S12: f32 = 12.0
+pub const S16: f32 = 16.0
+pub const S20: f32 = 20.0
+pub const S24: f32 = 24.0
+pub const R4: f32 = 4.0
+pub const R6: f32 = 6.0
+pub const R10: f32 = 10.0
+pub const R14: f32 = 14.0
+pub const T11: f32 = 11.0
+pub const T13: f32 = 13.0
+pub const T15: f32 = 15.0
+pub const T22: f32 = 22.0
+
+fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
+
+pub fn c_bg() -> ui.Color { rgb(0x0b0e13u32) }
+pub fn c_base() -> ui.Color { rgb(0x0f1216u32) }
+pub fn c_raised() -> ui.Color { rgb(0x15191eu32) }
+pub fn c_border() -> ui.Color { rgb(0x232930u32) }
+pub fn c_text() -> ui.Color { rgb(0xdee2e7u32) }
+pub fn c_quiet() -> ui.Color { rgb(0x9a9fa6u32) }
+pub fn c_faint() -> ui.Color { rgb(0x73787fu32) }
+pub fn c_accent() -> ui.Color { rgb(0xe8605bu32) }
+pub fn c_on_accent() -> ui.Color { rgb(0x080b0fu32) }
+pub fn c_danger() -> ui.Color { rgb(0xfb9890u32) }
+pub fn c_panel_fill() -> ui.Color { ui.Color.from_rgb(0x0f1216u32, 0.90) }
+pub fn c_highlight() -> ui.Color { ui.Color.from_rgb(0xffffffu32, 0.06) }
+
+/// A text style: size, face and ink. Faces are ui.FACE_* only.
+pub fn text_style(mut v: ui.View<Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
+    v.style(ui.Style { font: ui.Font.sized(size, face), color: .Some(ink) })
+}

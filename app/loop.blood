@@ -1,0 +1,70 @@
+namespace blood_video_editor
+
+/// Options main reads from the environment: leave after the first drawn frame, print time to first frame.
+pub struct RunOpts { pub exit_first: bool, pub timing: bool }
+
+/// Copy of `ui.app.run` (spike/ui5/main.blood) so the app owns the loop: the `.Draw { slot }` arm has the
+/// slot's ui.Window (later uploads), and the Proc child table lives in `App`, closed on every exit path.
+/// Returns 0 on a clean exit, 2 when the window could not open.
+pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from {}
+    needs { ui.WindowHost, Dialog, Proc, std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    let r = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer r.close()
+    let a = move app
+    let t0 = std.sys.Clock.now()
+    let opened = false
+    let clean = true
+    let done = false
+    let code = 0u8
+    let frames: u64 = 0
+    defer { if !clean { r.abort_turn() } }
+    while !done && !r.should_exit() {
+        clean = false
+        r.sh.clear()
+        r.sh.window(ui.app.MAIN, title, w, h)
+        r.reconcile_windows()
+        if !opened {
+            if !r.is_open(ui.app.MAIN) { clean = true; code = 2u8; break }
+            opened = true
+        }
+        let pump = r.begin_pre_shell()
+        loop {
+            match move pump {
+                .Done => {
+                    if r.is_post_route() { break }
+                    if r.check_quit_after_step() { clean = true; done = true; break }
+                    let qp = r.maybe_queue_quit()
+                    if !(qp is .Done) { pump = move qp; continue }
+                    r.reconcile_wakes()
+                    r.begin_post_route()
+                    pump = r.poll_and_begin_route()
+                }
+                .Draw { slot } => {
+                    let leased = r.take_slot(slot)
+                    if move leased is .Some(lw) {
+                        defer r.restore_slot(slot, move lw)
+                        view_main(a.st, mut lw.session.scene.draft, ui.Theme.dark())
+                    }
+                    pump = r.after_draw()
+                    frames = frames + 1
+                    if frames == 1 {
+                        if o.timing {
+                            let ms = (std.sys.Clock.now() - t0) / 1_000_000
+                            let _ = try { std.sys.Stdio.write_out("first_frame_ms=${ms}\n")? } catch { _ => () }
+                        }
+                        if o.exit_first { done = true }
+                    }
+                }
+                .On { slot, msg } => {
+                    let sink = r.begin_on_any(slot)
+                    on(mut a, move msg, mut sink)
+                    pump = r.end_on_any(slot, move sink)
+                }
+                .ShellChange { .. } => { pump = .Done }
+            }
+        }
+        clean = true
+    }
+    App.close(move a)
+    code
+}
