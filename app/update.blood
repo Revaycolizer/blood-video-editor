@@ -51,6 +51,7 @@ pub fn on(mut a: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         poll_strip(mut a, mut todo)
         poll_trim(mut a, mut todo)
         poll_export(mut a, now_ms, mut todo)
+        fluid_tick(a, now_ms, mut todo)
     } else {
         trim_note(mut a, msg.clone(), now_ms)
         todo.push(move msg)
@@ -60,7 +61,10 @@ pub fn on(mut a: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
         let st = std.mem.replace(mut a.st, AppState.new())
         let (ns, fx) = step(move st, todo[i].clone(), now_ms)
         a.st = ns
-        for e in fx { run_effect(mut a, e, mut todo) }
+        for e in fx {
+            fluid_effect(e.clone(), mut cmds)
+            run_effect(mut a, e, mut todo)
+        }
         match todo[i].clone() {
             .Open(OpenMsg.Probed(c)) => trim_open(mut a, c, mut todo)
             .Export(m) => export_note(mut a, m, now_ms, mut todo)

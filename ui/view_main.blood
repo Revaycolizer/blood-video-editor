@@ -42,12 +42,11 @@ pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId
     view_main_still(s, mut v, th, img, ui.ImageId.none())
 }
 
-/// The whole window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
-/// failed, the stage chosen by phase, then the trim panel once a clip is known. `img` is the uploaded strip and
-/// `still` the uploaded preview frame (none until the Draw arm has uploaded them). Draw only; layout.
-pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId, still: ui.ImageId) {
-    let root = v.style(ui.Style { bg: .Some(c_bg()) })
-    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S16, pad: ui.Insets.all(S20), style: root }
+/// The window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
+/// failed, the stage chosen by phase, then the trim panel once a clip is known. Transparent: the fluid (or its
+/// static base gradient) is the window's background.
+fn view_body(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S16, pad: ui.Insets.all(S20) }
     v.col("root", box) { mut v =>
         view_header(s, mut v)
         let has_clip = s.open.clip.is_some()
@@ -62,4 +61,18 @@ pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.I
         }
         view_trim(s, img, mut v)
     }
+}
+
+/// The whole window: a root `zstack_box` with the fluid first and the UI above it. `img` is the uploaded strip and
+/// `still` the uploaded preview frame (none until the Draw arm has uploaded them). The root `on_input` (every
+/// Move, Wheel and Key becomes `Fluid(Input)`, so the idle gate sees them) exists only while the fluid is on.
+pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId, still: ui.ImageId) {
+    let w = v.width()
+    let h = v.height()
+    v.zstack_box(ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        fluid_bg(mut v, w, h, s.fluid.energy, default_palette())
+        view_body(s, mut v, img, still)
+    }
+    if s.fluid.fluid_on { v.on_input({ move ev => ui.Reply.Send(Msg.Fluid(FluidMsg.Input)) }) }
+    ambient_key(mut v)
 }

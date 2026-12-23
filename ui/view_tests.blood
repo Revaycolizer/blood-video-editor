@@ -46,9 +46,10 @@ test "ui_empty_state_draws" {
 test "ui_open_button_present" {
     let v = drawn(AppState.new())
     assert all_text(v).contains("Open clip")
-    assert v.msgs.len() == 2 && is_open_msg(v.msgs[0]) && is_open_msg(v.msgs[1])
+    // msgs: the Ambient switch, the two Open buttons, key F
+    assert v.msgs.len() == 4 && is_open_msg(v.msgs[1]) && is_open_msg(v.msgs[2])
     let r = drawn(state_with(clip_at("/v/a.mp4")))
-    assert r.msgs.len() == 1 && is_open_msg(r.msgs[0])
+    assert r.msgs.len() == 3 && is_open_msg(r.msgs[1])
 }
 
 test "ui_info_formats_clip" {

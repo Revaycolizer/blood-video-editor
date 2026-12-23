@@ -1,0 +1,81 @@
+namespace blood_video_editor
+
+// The fluid wiring: what the view draws (off: one static base canvas, no input handler) and when the loop arms
+// timers (an idle check after a toggle or input, a Tick only while something moves). No window, no process.
+
+fn fcounts(v: ui.View<Msg>) -> (u64, u64, u64) {
+    let still: u64 = 0
+    let n = v.decl.canvases.len()
+    for i in 0..n { if v.decl.canvases[i].pure { still = still + 1 } }
+    let hooks: u64 = 0
+    for j in 0..v.decl.marks.len() { if v.decl.marks[j].input_handler { hooks = hooks + 1 } }
+    (n, still, hooks)
+}
+
+test "ui_fluid_off_draws_only_base" {
+    let (all, still, hooks) = fcounts(drawn(AppState.new()))
+    assert all == 1 && still == 1 && hooks == 0
+    let on = AppState.new()
+    on.fluid.fluid_on = true
+    on.fluid.energy = 0.5
+    let (all, still, hooks) = fcounts(drawn(on))
+    assert all == 3 && still == 0 && hooks == 1
+}
+
+/// (Ticks, idle checks) among the timers `on` queued; drains the sink.
+fn fpending(mut c: ui.Cmds<Msg>) -> (u64, u64) {
+    let t: u64 = 0
+    let k: u64 = 0
+    loop {
+        match c.pop() {
+            .Some(e) => match e {
+                .After { delay_ns: _, msg } => match msg {
+                    .Tick => { t = t + 1 }
+                    .Fluid(FluidMsg.IdleCheck) => { k = k + 1 }
+                    _ => {}
+                }
+                _ => {}
+            }
+            .None => break
+        }
+    }
+    (t, k)
+}
+
+fn fsend(mut a: App, move m: Msg) -> (u64, u64) needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let c = ui.Cmds.new<Msg>()
+    on(mut a, move m, mut c)
+    fpending(mut c)
+}
+
+fn fwait(n: i64) needs { std.sys.Clock.TestControl } { std.sys.Clock.Test.advance(std.time.millis(n)) }
+
+test "update_fluid_tick_rearm_only_when_idle" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Test, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = App.new()
+        assert fsend(mut a, Msg.Fluid(FluidMsg.Input)) == (0, 0) && !a.lp.tick_armed
+        assert fsend(mut a, Msg.Fluid(FluidMsg.Toggle)) == (0, 1) && !a.lp.tick_armed
+        assert fsend(mut a, Msg.Fluid(FluidMsg.Input)) == (0, 0) && fsend(mut a, Msg.Fluid(FluidMsg.Input)) == (0, 0)
+        fwait(700)
+        assert fsend(mut a, Msg.Fluid(FluidMsg.IdleCheck)) == (1, 0) && a.lp.tick_armed
+        assert fsend(mut a, Msg.Fluid(FluidMsg.IdleCheck)) == (0, 0) && fsend(mut a, Msg.Fluid(FluidMsg.IdleCheck)) == (0, 0)
+        let n: u64 = 0
+        while n < 50 && a.st.fluid.energy < 1.0 { fwait(33); assert fsend(mut a, Msg.Tick) == (1, 0); n = n + 1 }
+        assert a.st.fluid.energy == 1.0
+        let c = ui.Cmds.new<Msg>()
+        let i: u64 = 0
+        while i < 100 { on(mut a, Msg.Fluid(FluidMsg.Input), mut c); i = i + 1 }
+        assert fpending(mut c) == (0, 1)
+        let m: u64 = 0
+        while m < 30 && a.st.fluid.energy > 0.0 {
+            fwait(33)
+            let r = fsend(mut a, Msg.Tick)
+            assert r == (if a.st.fluid.energy > 0.0 { 1 } else { 0 }, 0)  // the Tick that ends the fade re-arms nothing
+            m = m + 1
+        }
+        assert a.st.fluid.energy == 0.0 && !a.lp.tick_armed
+        fwait(33)
+        assert fsend(mut a, Msg.Tick) == (0, 0) && !a.lp.tick_armed
+        App.close(move a)
+    }
+}

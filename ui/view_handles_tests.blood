@@ -23,7 +23,7 @@ test "ui_handles_draw" {
     assert scrim_ink().a == 0.55 && v.decl.tris.len() >= 9
     assert tiles(v, 2.0, 72.0) == 1
     // keyboard: left/right, shift left/right, home/end on In, Out and the strip
-    assert v.decl.keys.len() == 18
+    assert v.decl.keys.len() == 19  // 18 trim keys and the Ambient key F
     // one drag target per handle plus the strip; an idle tree has no value chip
     assert tiles(v, 56.0, 22.0) == 0
     assert tiles(drawn(dragging_in(0.5)), 56.0, 22.0) == 1

@@ -1,0 +1,17 @@
+namespace blood_video_editor
+
+/// Width of the switch slot: the label (13) plus the kit's own padding and track.
+const AMBIENT_W: f32 = 150.0
+
+/// The Ambient switch (ui-reference 5.1): the stock kit switch, label "Ambient", checked while the fluid is on.
+/// The kit draws its own track and thumb; it is 42 high inside the 48 px header.
+pub fn view_ambient(s: AppState, mut v: ui.View<Msg>) {
+    v.col("ambient", ui.Box { w: ui.Sizing.fixed(AMBIENT_W), h: ui.Sizing.fixed(42.0) }) { mut v =>
+        ui.kit.switch(mut v, "ambient_sw", "Ambient", s.fluid.fluid_on, Msg.Fluid(FluidMsg.Toggle), .Dark)
+    }
+}
+
+/// Key F toggles the fluid from anywhere in the window (declared at the root, so it is not tied to a focus).
+pub fn ambient_key(mut v: ui.View<Msg>) {
+    v.key(ui.KeyIn.Char { ch: 102u32 }, ui.Mods {}, Msg.Fluid(FluidMsg.Toggle))
+}

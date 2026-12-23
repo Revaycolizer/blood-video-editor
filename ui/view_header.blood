@@ -17,7 +17,7 @@ pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
             .None => {}
         }
         v.space()
-        v.rect("ambient_slot", ui.Box { w: ui.Sizing.Hug, h: ui.Sizing.Hug })
+        view_ambient(s, mut v)
         v.button_box("open", "Open", ui.Sizing.Hug, ui.Sizing.fixed(36.0), ghost, Msg.Open(OpenMsg.Open))
     }
 }
