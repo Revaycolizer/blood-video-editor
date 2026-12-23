@@ -49,6 +49,10 @@ test "ui_export_panel_draws" {
     let f = all_text(bad)
     assert f.contains("!") && f.contains("Export failed: ffmpeg exit 1") && f.contains("Retry") && f.contains("Dismiss")
     assert tiles(bad, BAR_W, BAR_H) == 1 && count_msgs(bad, 1) == 1 && count_msgs(bad, 3) == 1
+    // F10: the failed fill is danger ink and as wide as the progress reached; at 0 % the track border is danger
+    assert bar_fill_w(30) == 72.0 && bar_fill_w(0) == 0.0 && bar_fill_w(250) == BAR_W
+    assert bar_track_border(0, true) is .Some(_) && bar_track_border(30, true) is .None
+    assert bar_track_border(0, false) is .None && bar_track_border(100, false) is .None
     // no clip: Export is disabled (no message) and the reason is written
     let off = drawn(AppState.new())
     assert count_msgs(off, 1) == 0 && all_text(off).contains("Open a clip to enable Export")

@@ -1,0 +1,80 @@
+namespace blood_video_editor
+
+// Keyboard focus ring (ui-reference section 6, critique F1 and F2). The app owns Tab, so the order is the spec's and
+// not the tree's: In, Out, strip, Export/Cancel, Ambient, Open. Pure: no ui, no process.
+
+/// Where the ring is drawn. `Action` is the footer's primary button: Export, Retry, or Cancel while exporting.
+@derive(Eq)
+pub enum Ring { In, Out, Strip, Action, Ambient, Open }
+
+/// `ring` is None until Tab, and again after a pointer press (the ring is for the keyboard only).
+pub struct FocusState { pub ring: Option<Ring> }
+
+pub fn FocusState.new() -> FocusState { FocusState { ring: .None } }
+
+pub enum FocusMsg { Next, Prev, Clear }
+
+/// The Tab order now. While exporting the handles, strip and Open are locked (F5), so Tab skips them.
+pub fn ring_order(s: AppState) -> Vec<Ring> {
+    let order: Vec<Ring> = []
+    let locked = moving_export(s.export.clone())
+    if s.trim.trim.is_some() && !locked {
+        order.push(Ring.In)
+        order.push(Ring.Out)
+        order.push(Ring.Strip)
+    }
+    if locked || !(s.export is .Idle) || export_ready(s.open.clone(), s.trim.clone()) { order.push(Ring.Action) }
+    order.push(Ring.Ambient)
+    if !locked { order.push(Ring.Open) }
+    order
+}
+
+fn index_of(order: Vec<Ring>, f: FocusState) -> Option<u64> {
+    let r = match f.ring { .Some(r) => r, .None => return .None }
+    for i in 0..order.len() { if order[i] == r { return .Some(i) } }
+    .None
+}
+
+/// Tab moves to the next ring (wrapping), Shift+Tab to the previous; from no ring Tab lands on the first and
+/// Shift+Tab on the last. A ring that is no longer in the order counts as none.
+pub fn step_focus(f: FocusState, m: FocusMsg, order: Vec<Ring>) -> FocusState {
+    let n = order.len()
+    let cur = index_of(order.clone(), f)
+    match m {
+        .Clear => FocusState.new()
+        .Next => FocusState { ring: .Some(order[match cur { .Some(i) => (i + 1) % n, .None => 0 }].clone()) }
+        .Prev => FocusState { ring: .Some(order[match cur { .Some(i) => (i + n - 1) % n, .None => n - 1 }].clone()) }
+    }
+}
+
+pub fn ring_is(s: AppState, r: Ring) -> bool { match s.focus.ring.clone() { .Some(x) => x == r, .None => false } }
+
+/// The handle or strip the ring is on, which the arrow keys, Home and End then move.
+pub fn ring_which(r: Ring) -> Option<Which> {
+    match r { .In => .Some(Which.In), .Out => .Some(Which.Out), .Strip => .Some(Which.Head), _ => .None }
+}
+
+/// What Enter or Space does on a button ring.
+pub fn ring_msg(s: AppState) -> Option<Msg> {
+    match s.focus.ring.clone() {
+        .Some(Ring.Action) => .Some(if moving_export(s.export.clone()) { Msg.Export(ExportMsg.Cancel) } else { Msg.Export(ExportMsg.Start) })
+        .Some(Ring.Ambient) => .Some(Msg.Fluid(FluidMsg.Toggle))
+        .Some(Ring.Open) => .Some(Msg.Open(OpenMsg.Open))
+        _ => .None
+    }
+}
+
+/// A pointer press on a handle, or a button that starts something, puts the ring away.
+pub fn clears_ring(m: Msg) -> bool {
+    match m {
+        .Trim(TrimMsg.DragStart(_)) => true
+        .Open(OpenMsg.Open) => true
+        .Export(ExportMsg.Start) => true
+        .Export(ExportMsg.Cancel) => true
+        _ => false
+    }
+}
+
+pub fn with_ring(move s: AppState, f: FocusState) -> AppState {
+    AppState { open: s.open, strip: s.strip, trim: s.trim, export: s.export, fluid: s.fluid, focus: f.clone() }
+}

@@ -2,36 +2,55 @@ namespace blood_video_editor
 
 pub const BAR_W: f32 = 240.0
 pub const BAR_H: f32 = 8.0
+pub const CANCEL_W: f32 = 88.0
+
+/// The fill's width for `pct` (clamped to 100): the progress reached, also for a failed export (F10).
+pub fn bar_fill_w(pct: u64) -> f32 { BAR_W * (if pct > 100 { 100 } else { pct }).to_f32() / 100.0 }
+
+/// A failed export that got nowhere (0 %) has no fill to show, so the track border carries the danger ink instead.
+pub fn bar_track_border(pct: u64, failed: bool) -> Option<ui.Color> {
+    if failed && pct == 0 { .Some(c_danger()) } else { .None }
+}
 
 /// The 8 px track (#232930, radius 4) with the fill in `ink`. The fill follows the value with a 250 ms ease-out
-/// (a spring with no bounce); the percent text next to it is not animated (ui-reference section 8).
-pub fn export_bar(pct: u64, ink: ui.Color, mut v: ui.View<Msg>) {
-    let track = v.style(ui.Style { bg: .Some(c_border()), radius: R4 })
+/// (a spring with no bounce); the percent text next to it is not animated (ui-reference section 8). `failed`: the
+/// fill is the progress reached in danger ink, and at 0 % the track border is danger.
+pub fn export_bar(pct: u64, ink: ui.Color, failed: bool, mut v: ui.View<Msg>) {
+    let edge = bar_track_border(pct, failed)
+    let track = v.style(ui.Style { bg: .Some(c_border()), radius: R4, border_w: if edge is .Some(_) { 1.0 } else { 0.0 }, border: edge })
     let ease = ui.Transition.Curve(ui.motion.Spring { duration: 0.25, bounce: 0.0 })
     let fill = v.style(ui.Style { bg: .Some(ink), radius: R4, animate: true, transition: ease })
-    let w = BAR_W * (if pct > 100 { 100 } else { pct }).to_f32() / 100.0
     v.stack("export_bar", ui.Box { w: ui.Sizing.fixed(BAR_W), h: ui.Sizing.fixed(BAR_H), style: track }) { mut v =>
-        v.rect("export_fill", ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(BAR_H), style: fill })
+        v.rect("export_fill", ui.Box { w: ui.Sizing.fixed(bar_fill_w(pct)), h: ui.Sizing.fixed(BAR_H), style: fill })
     }
 }
 
-/// A quiet 36 high ghost button (border only): Cancel, Show in folder, Dismiss.
-pub fn ghost_button(key: str, label: str, move msg: Msg, mut v: ui.View<Msg>) {
+/// A quiet 36 high ghost button (border only) of width `w`: Cancel, Show in folder, Dismiss.
+pub fn ghost_sized(key: str, label: str, move msg: Msg, w: ui.Sizing, mut v: ui.View<Msg>) {
     let ghost = v.style(ui.Style {
         border_w: 1.0, border: .Some(c_border()), radius: R6, color: .Some(c_quiet()), hover_color: .Some(c_text()),
         hover_bg: .Some(c_raised()), pressed_bg: .Some(c_border()),
         font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S16, S8),
     })
-    v.button_box(key, label, ui.Sizing.Hug, ui.Sizing.fixed(36.0), ghost, msg)
+    v.button_box(key, label, w, ui.Sizing.fixed(36.0), ghost, msg)
 }
 
-/// Exporting (section 7): bar in accent, "42%" mono 13, the mode label, and a quiet Cancel at the right.
-pub fn export_running(r: ExportRun, mut v: ui.View<Msg>) {
+pub fn ghost_button(key: str, label: str, move msg: Msg, mut v: ui.View<Msg>) {
+    ghost_sized(key, label, msg, ui.Sizing.Hug, mut v)
+}
+
+fn cancel_button(mut v: ui.View<Msg>) {
+    ghost_sized("export_cancel", "Cancel", Msg.Export(ExportMsg.Cancel), ui.Sizing.fixed(CANCEL_W), mut v)
+}
+
+/// Exporting (section 7): bar in accent, "42%" mono 13, the mode label, and a quiet Cancel (88x36) at the right.
+/// `on`: the keyboard ring is on Cancel.
+pub fn export_running(r: ExportRun, on: bool, mut v: ui.View<Msg>) {
     let pct = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_text())
     let note = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
-    export_bar(r.pct, c_accent(), mut v)
+    export_bar(r.pct, c_accent(), false, mut v)
     v.label_styled("${r.pct}%", pct)
     user_label(mut v, r.label.clone(), note)
     v.space()
-    ghost_button("export_cancel", "Cancel", Msg.Export(ExportMsg.Cancel), mut v)
+    ringed(mut v, "cancel_w", on, CANCEL_W, 36.0, R6, |mut v| { cancel_button(mut v) })
 }

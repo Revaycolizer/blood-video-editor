@@ -1,15 +1,38 @@
 namespace blood_video_editor
 
-/// Header, 48 px (ui-reference 5.1): title, clip name (quiet), a keyed slot for the Ambient switch (T5.3
-/// fills it), and a ghost Open button 36 high.
-pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
-    let title = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
-    let quiet = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+pub const OPEN_W: f32 = 72.0
+
+/// A full-width 48 px band, #0f1216 at 0.90 and no border, behind the header text so no header text sits on the bare
+/// fluid (ui-reference 3 (e), checklist item 4; critique F6). It starts at the window's outer pad (y 20).
+pub fn header_band(mut v: ui.View<Msg>, w: f32) {
+    let st = v.style(ui.Style { bg: .Some(c_panel_fill()) })
+    v.col("band_at", ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.Fill, pad: ui.Insets { top: S20 } }) { mut v =>
+        v.rect("header_band", ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(48.0), style: st })
+    }
+}
+
+/// Open, 72x36. Locked while an export runs (F5): a flat well at half alpha that sends nothing.
+fn open_button(s: AppState, mut v: ui.View<Msg>) {
+    if moving_export(s.export.clone()) {
+        let well = v.style(ui.Style { border_w: 1.0, border: .Some(c_border()), radius: R6, opacity: 0.5 })
+        let ink = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+        let box = ui.Box { w: ui.Sizing.fixed(OPEN_W), h: ui.Sizing.fixed(36.0), align: ui.Align.Center, justify: ui.Justify.Center, style: well }
+        v.col("open_off", box) { mut v => v.label_styled("Open", ink) }
+        return
+    }
     let ghost = v.style(ui.Style {
         border_w: 1.0, border: .Some(c_border()), radius: R6, color: .Some(c_text()),
         hover_bg: .Some(c_raised()), pressed_bg: .Some(c_border()),
         font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S16, S8),
     })
+    v.button_box("open", "Open", ui.Sizing.fixed(OPEN_W), ui.Sizing.fixed(36.0), ghost, Msg.Open(OpenMsg.Open))
+}
+
+/// Header, 48 px (ui-reference 5.1): title, clip name (quiet), the Ambient switch and a ghost Open button 36 high,
+/// each with the keyboard ring when it is the focus (Ambient and Open come last in the Tab order).
+pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
+    let title = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
+    let quiet = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
     v.row("header", ui.Box { h: ui.Sizing.fixed(48.0), gap: S12, align: ui.Align.Center }) { mut v =>
         v.label_styled("Blood Cut", title)
         match s.open.clip.clone() {
@@ -17,7 +40,7 @@ pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
             .None => {}
         }
         v.space()
-        view_ambient(s, mut v)
-        v.button_box("open", "Open", ui.Sizing.Hug, ui.Sizing.fixed(36.0), ghost, Msg.Open(OpenMsg.Open))
+        ringed(mut v, "ambient_w", ring_is(s.clone(), Ring.Ambient), AMBIENT_W, 42.0, R6, |mut v| { view_ambient(s, mut v) })
+        ringed(mut v, "open_w", ring_is(s.clone(), Ring.Open), OPEN_W, 36.0, R6, |mut v| { open_button(s, mut v) })
     }
 }

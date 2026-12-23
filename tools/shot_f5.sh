@@ -36,5 +36,6 @@ expect "on pair, fluid margins differ" "$(fae "$SH/f5-on-a.png" "$SH/f5-on-b.png
 win_close; rm -f "$TMPDIR"/f5_?.png
 echo "== item 23"; python3 "$D/f5_pixels.py" contrast "$SH/f5-brightest.png" || rc=1
 echo "== item 7 (10 on-frames, outside the thumbnail strip)"; python3 "$D/f5_pixels.py" colors "$SH"/f5-on-{1..10}.png || rc=1
+echo "== F9 (brightest margin pixel over the 10 on-frames, limit L 0.20)"; python3 "$D/f9_lmax.py" "$SH"/f5-on-{1..10}.png | tail -3 || rc=1
 for f in off-a on-a drag-a brightest; do echo "$SH/f5-$f.png $(identify -format '%wx%h' "$SH/f5-$f.png")"; done
 echo "left: [$(pgrep -f '[s]cratch/tmp/bve')] rc=$rc"; exit $rc

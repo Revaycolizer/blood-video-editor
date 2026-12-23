@@ -16,8 +16,9 @@ sleep 9; win_shot "$SH/f4-ready.png"; sz "$SH/f4-ready.png"; win_close
 
 echo "== exporting (huge.mp4, re-encode)"
 drive_export "$F/a/huge.mp4" 2000 800000 900000 "$ERR" || { win_close; exit 1; }
-sleep 1; win_shot "$SH/f4-exporting.png"; sleep 1; win_shot "$SH/f4-exporting2.png"
+sleep 0.3; win_key Tab; sleep 0.7; win_shot "$SH/f4-exporting.png"; sleep 1; win_shot "$SH/f4-exporting2.png"   # Tab: F5, the ring goes to Cancel
 sz "$SH/f4-exporting.png"; sz "$SH/f4-exporting2.png"
+for f in exporting exporting2; do echo "ring in f4-$f: $(convert "$SH/f4-$f.png" -fuzz 3% -fill black +opaque "#93baed" -trim -format "%wx%h%O" info:) (Cancel 88x36 plus 4: 96x44)"; done
 band "$SH/f4-exporting.png" "$TMPDIR/f4_b1.png"; band "$SH/f4-exporting2.png" "$TMPDIR/f4_b2.png"
 echo "fluid region (above footer) differing pixels 1 s apart: AE=$(compare -metric AE "$TMPDIR/f4_b1.png" "$TMPDIR/f4_b2.png" null: 2>&1)"
 echo "export_ms lines so far: $(grep -c '^export_ms=' "$ERR")"
@@ -34,5 +35,9 @@ drive_export "$F/ro/g15.mp4" 1000 2000 3000 "$ERR" || { win_close; chmod 755 "$F
 sleep 3; win_shot "$SH/f4-failed.png"; sz "$SH/f4-failed.png"; win_close
 chmod 755 "$F/ro"; stat -c 'ro dir mode after restore: %a' "$F/ro"
 echo "export_ms lines in failed run: $(grep -c '^export_ms=' "$ERR")"
+echo "== failed part way (F10): the window's own ffmpeg child is stopped mid-export"
+drive_export "$F/a/huge.mp4" 2000 800000 900000 "$ERR" || { win_close; exit 1; }
+sleep 2; echo "own ffmpeg children: $(pgrep -c -P "$WIN_PID" -x ffmpeg)"; pkill -P "$WIN_PID" -x ffmpeg
+sleep 3; win_shot "$SH/f4-failed-mid.png"; sz "$SH/f4-failed-mid.png"; win_close
 rm -rf "$F" "$TMPDIR"/f4_b?.png
 echo "left: [$(pgrep -f '[s]cratch/tmp/bve')]"

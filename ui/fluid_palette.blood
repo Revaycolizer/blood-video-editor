@@ -10,3 +10,12 @@ fn default_palette() -> Palette {
         peak: [0.6, 0.5, 0.5, 0.4],
     }
 }
+
+/// The ember (index 3) is the brightest hue, so its peak alpha is capped (section 4: 0.4): where it overlaps the
+/// crimson and indigo glows the sum must stay at or under L 0.20 (critique F9; tools/f9_lmax.py measures it).
+pub const EMBER_PEAK_MAX: f32 = 0.4
+
+pub fn clamp_peak(i: u64, peak: f32) -> f32 { if i == 3u64 && peak > EMBER_PEAK_MAX { EMBER_PEAK_MAX } else { peak } }
+
+/// The peak alpha glow `i` is drawn with.
+pub fn spot_peak(pal: Palette, i: u64) -> f32 { clamp_peak(i, pal.peak[i]) }

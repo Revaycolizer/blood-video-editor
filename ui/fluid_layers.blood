@@ -8,7 +8,7 @@ fn spot(mut c: ui.canvas.Ctx, t: ui.Time, pal: Palette, i: u64, p: (f32, f32, u6
     let (fx, ax, px, fy, ay, py) = p
     let w = c.bounds.w
     let h = c.bounds.h
-    glow(mut c, w * (fx + ax * wander(t, px)), h * (fy + ay * wander(t, py)), h * rf, pal.c[i], pal.peak[i], e)
+    glow(mut c, w * (fx + ax * wander(t, px)), h * (fy + ay * wander(t, py)), h * rf, pal.c[i], spot_peak(pal, i), e)
 }
 
 fn base_gradient(mut c: ui.canvas.Ctx) -> u64 {

@@ -21,7 +21,7 @@ pub fn step(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effec
         .Some(fm) => {
             let (f, ffx) = step_fluid(mid.fluid.clone(), fm, busy(mid.clone()), now_ms)
             for e in ffx { fx.push(e.clone()) }
-            (AppState { open: mid.open, strip: mid.strip, trim: mid.trim, export: mid.export, fluid: f }, fx)
+            (AppState { open: mid.open, strip: mid.strip, trim: mid.trim, export: mid.export, fluid: f, focus: mid.focus }, fx)
         }
     }
 }

@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+// The keyboard focus ring (ui-reference section 6, critique F1): a 2 px #93baed outline 2 px outside the control.
+// The kit draws no ring for the app-owned Tab (edit/focus.blood), so the ring is a node the view adds. A negative
+// inset is clamped to 0 by the layout, so the ring is centred on a zero-size anchor instead, and overflows it.
+
+pub const RING_W: f32 = 2.0
+pub const RING_OFFSET: f32 = 2.0
+
+/// One ring of size w x h and corner radius r, centred on an anchor of aw x ah (the control's own size, or 0 x 0 in
+/// the zone), so the ring never moves or grows the control it sits on. It overflows the anchor evenly.
+pub fn focus_ring(mut v: ui.View<Msg>, key: str, aw: f32, ah: f32, w: f32, h: f32, r: f32) {
+    let st = v.style(ui.Style { border_w: RING_W, border: .Some(c_focus()), radius: r })
+    let at = ui.Box { w: ui.Sizing.fixed(aw), h: ui.Sizing.fixed(ah), align: ui.Align.Center, justify: ui.Justify.Center }
+    v.col("${key}_at", at) { mut v =>
+        v.rect(key, ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(h), style: st })
+    }
+}
+
+/// A control of known size `w` x `h` and corner radius `r`, with the ring around it while `on`.
+pub fn ringed(mut v: ui.View<Msg>, key: str, on: bool, w: f32, h: f32, r: f32, body: |mut ui.View<Msg>| -> ()) {
+    let pad = RING_OFFSET + RING_W
+    let box = ui.Box { w: ui.Sizing.Hug, h: ui.Sizing.Hug }
+    v.stack(key, box) { mut v =>
+        body(mut v)
+        if on { focus_ring(mut v, "${key}_ring", w, h, w + 2.0 * pad, h + 2.0 * pad, r + pad) }
+    }
+}
+
+/// A ring centred on zone point (cx, zone middle): a row of the zone's size, a spacer of cx, the anchor.
+fn zone_ring(mut v: ui.View<Msg>, key: str, cx: f32, w: f32, h: f32, r: f32) {
+    v.row("${key}_row", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), align: ui.Align.Center }) { mut v =>
+        v.rect("${key}_sp", ui.Box { w: ui.Sizing.fixed(cx), h: ui.Sizing.fixed(1.0) })
+        focus_ring(mut v, key, 0.0, 0.0, w, h, r)
+    }
+}
+
+/// The rings on the trim zone (zone coordinates): a handle's 14x80 visual, or the 64 px strip with its border.
+/// Added last, so it is drawn over everything in the zone.
+pub fn view_zone_rings(s: AppState, mut v: ui.View<Msg>) {
+    let t = match s.trim.trim.clone() { .Some(t) => t, .None => return }
+    let r = match s.focus.ring.clone() { .Some(r) => r, .None => return }
+    let pad = RING_OFFSET + RING_W
+    let hw = HANDLE_W + 2.0 * pad
+    let hh = ZONE_H + 2.0 * pad
+    match r {
+        .In => zone_ring(mut v, "ring_in", x_of(t.start(), s.trim.dur) + OVER, hw, hh, R4 + pad)
+        .Out => zone_ring(mut v, "ring_out", x_of(t.end(), s.trim.dur) + OVER, hw, hh, R4 + pad)
+        .Strip => zone_ring(mut v, "ring_strip", OVER + TRACK_W / 2.0, TRACK_W + 2.0 * pad, 66.0 + 2.0 * pad, R10 + pad)
+        _ => {}
+    }
+}

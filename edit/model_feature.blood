@@ -2,29 +2,34 @@ namespace blood_video_editor
 
 // Forwards each message to its sub-module's step_x; the fluid sub-state rides along untouched.
 // A Frame or IdleCheck is the gate's own, handled here against the current busy flag.
-pub fn step_feature(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effect>) {
+pub fn step_feature(move s0: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effect>) {
+    let state = if clears_ring(msg.clone()) { with_ring(s0, FocusState.new()) } else { s0 }
     let fl = state.fluid.clone()
     match msg {
         .Open(m) => {
             let (o, fx) = step_open(state.open, m)
-            (AppState { open: o, strip: state.strip, trim: state.trim, export: state.export, fluid: fl }, fx)
+            (AppState { open: o, strip: state.strip, trim: state.trim, export: state.export, fluid: fl, focus: state.focus }, fx)
         }
         .Strip(m) => {
             let (st, fx) = step_strip(state.strip, m.clone())
-            (AppState { open: state.open, strip: st, trim: state.trim, export: state.export, fluid: fl }, fx)
+            (AppState { open: state.open, strip: st, trim: state.trim, export: state.export, fluid: fl, focus: state.focus }, fx)
         }
         .Trim(m) => {
             let (t, fx) = step_trim(state.trim, m.clone(), now_ms)
-            (AppState { open: state.open, strip: state.strip, trim: t, export: state.export, fluid: fl }, fx)
+            (AppState { open: state.open, strip: state.strip, trim: t, export: state.export, fluid: fl, focus: state.focus }, fx)
         }
         .Export(m) => {
             let (e, fx) = step_export(state.export, m, export_ready(state.open.clone(), state.trim.clone()))
-            (AppState { open: state.open, strip: state.strip, trim: state.trim, export: e, fluid: fl }, fx)
+            (AppState { open: state.open, strip: state.strip, trim: state.trim, export: e, fluid: fl, focus: state.focus }, fx)
         }
         .Fluid(m) => match m {
             FluidMsg.IdleCheck => gate(state, m, now_ms)
             FluidMsg.Frame => gate(state, m, now_ms)
             _ => (state, [])
+        }
+        .Focus(m) => {
+            let f = step_focus(state.focus.clone(), m, ring_order(state.clone()))
+            (with_ring(state, f), [])
         }
         .Tick => (state, [])
     }
@@ -32,5 +37,5 @@ pub fn step_feature(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, V
 
 fn gate(move state: AppState, m: FluidMsg, now_ms: u64) -> (AppState, Vec<Effect>) {
     let (f, fx) = step_fluid(state.fluid.clone(), m, busy(state.clone()), now_ms)
-    (AppState { open: state.open, strip: state.strip, trim: state.trim, export: state.export, fluid: f }, fx)
+    (AppState { open: state.open, strip: state.strip, trim: state.trim, export: state.export, fluid: f, focus: state.focus }, fx)
 }
