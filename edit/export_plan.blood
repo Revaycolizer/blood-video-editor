@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+/// Copy cuts at packets (fast, lossless, `in` must sit on a keyframe); Reencode is exact.
+@derive(Eq)
+pub enum ExportMode { Copy, Reencode }
+
+/// `late_end`: copy and `out` is not on a keyframe, so the file may run up to one GOP longer.
+pub struct ExportPlan {
+    pub mode: ExportMode, pub reason: str, pub in_ms: u64, pub out_ms: u64, pub late_end: bool,
+    pub src: str, pub out_path: str, pub part_path: str,
+}
+
+/// One frame period in ms (0 when the rate is unknown).
+fn frame_ms(c: Clip) -> u64 {
+    if c.fps_num == 0 { 0 } else { 1000 * c.fps_den.to_u64() / c.fps_num.to_u64() }
+}
+
+/// Last keyframe at or before `ms`.
+fn key_before(keys: Vec<u64>, ms: u64) -> Option<u64> {
+    let best: Option<u64> = .None
+    for k in keys { if k <= ms { best = .Some(k) } }
+    best
+}
+
+fn on_key(keys: Vec<u64>, ms: u64, slack: u64) -> bool {
+    if key_before(keys, ms) is .Some(k) { ms - k <= slack } else { false }
+}
+
+fn plan_of(c: Clip, t: Trim, mode: ExportMode, reason: str, late: bool, out_path: str) -> ExportPlan {
+    ExportPlan {
+        mode: mode.clone(), reason: reason.clone(), in_ms: t.start(), out_ms: t.end(), late_end: late,
+        src: c.path.clone(), out_path: out_path.clone(), part_path: "${out_path}.part",
+    }
+}
+
+fn why_not(c: Clip, in_ms: u64, keys: Vec<u64>) -> str {
+    if c.vcodec != "h264" { return "codec ${c.vcodec} cannot be copied" }
+    if keys.len() == 0 { return "no keyframe list" }
+    match key_before(keys, in_ms) {
+        .Some(k) => "in ${in_ms} ms is ${in_ms - k} ms after keyframe ${k}"
+        .None => "no keyframe at or before in ${in_ms} ms"
+    }
+}
+
+/// The rule of spec section 4. Pure: `keys` is the keyframe list in ms around `in` (empty when the probe failed).
+pub fn export_plan(clip: Clip, t: Trim, keys: Vec<u64>, out_path: str) -> ExportPlan {
+    let in_ms = t.start()
+    let ok = clip.vcodec == "h264" && (in_ms == 0 || on_key(keys.clone(), in_ms, frame_ms(clip.clone())))
+    if !ok { return plan_of(clip.clone(), t, ExportMode.Reencode, why_not(clip, in_ms, keys), false, out_path) }
+    let late = !on_key(keys, t.end(), frame_ms(clip.clone()))
+    plan_of(clip, t, ExportMode.Copy, "", late, out_path)
+}

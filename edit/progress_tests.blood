@@ -1,0 +1,36 @@
+namespace blood_video_editor
+
+// parse_progress(chunk, carry) -> (latest out_time_ms as ms, end seen, new carry). ffmpeg's out_time_ms is microseconds.
+
+test "progress_split_chunk" {
+    let (a, e1, c1) = parse_progress("frame=3\nout_time_ms=250", "")
+    assert a.is_none() && !e1 && c1 == "out_time_ms=250"
+    let (b, e2, c2) = parse_progress("000\nprogress=continue\nout_time_ms=500000\nspeed=1x\nout_ti", c1)
+    assert b == Option.Some(500) && !e2 && c2 == "out_ti"
+    let (d, e3, c3) = parse_progress("me_ms=750000\nprogress=end\n", c2)
+    assert d == Option.Some(750) && e3 && c3 == ""
+}
+
+test "progress_end" {
+    let (a, e, c) = parse_progress("out_time_ms=2933333\nprogress=end\n", "")
+    assert a == Option.Some(2933) && e && c == ""
+    let (b, f, _) = parse_progress("progress=continue\n", "")
+    assert b.is_none() && !f
+}
+
+test "progress_garbage" {
+    let (a, e, c) = parse_progress("out_time_ms=N/A\nout_time_ms=-9223372036854775808\nout_time_ms=\nxx=yy\n\n===\n", "")
+    assert a.is_none() && !e && c == ""
+    let (b, _, _) = parse_progress("out_time_ms=1000\nout_time_ms=oops\n", "")
+    assert b == Option.Some(1)
+}
+
+test "progress_clamped_100" {
+    assert progress_percent(0, 2000) == 0 && progress_percent(500, 2000) == 25
+    assert progress_percent(2000, 2000) == 100 && progress_percent(9999, 2000) == 100
+    assert progress_percent(5, 0) == 0
+    verify.property(seed: 5, trials: 60) { mut t =>
+        let p = progress_percent(t.draw<u64>() % 100000000, t.uint_span(0, 100000))
+        p <= 100
+    }
+}

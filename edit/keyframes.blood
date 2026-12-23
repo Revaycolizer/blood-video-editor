@@ -1,0 +1,29 @@
+namespace blood_video_editor
+
+// ffprobe `-show_entries packet=pts_time,flags -of csv=p=0` rows: `1.000000,K_`. Keyframes are the rows whose flags
+// hold K. Rows that do not parse (N/A, negative, junk) are skipped.
+
+fn key_ms(row: str) -> Option<u64> {
+    let at = try { row.find(",")? } catch { std.NotFound { .. } => return .None }
+    if !row[at + 1..row.len()].contains("K") { return .None }
+    let d = try { std.num.parse_f64(row[0..at])? } catch { std.Malformed { .. } => return .None }
+    if !(d >= 0.0) || d > 1.0e9 { return .None }
+    .Some((d * 1000.0 + 0.5).to_u64())
+}
+
+/// Keyframe times in ms, ascending (packets come in decode order, so sort).
+pub fn parse_keyframes(text: str) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for row in text.lines() {
+        if key_ms(row.trim()) is .Some(ms) {
+            let i = out.len()
+            out.push(ms)
+            while i > 0 && out[i - 1] > ms {
+                out[i] = out[i - 1]
+                i = i - 1
+            }
+            out[i] = ms
+        }
+    }
+    out
+}

@@ -1,0 +1,33 @@
+namespace blood_video_editor
+
+/// Where an export ended: the published path, or why nothing was published.
+pub enum ExportEnd { Saved(str), Failed(AppError) }
+
+/// Link the finished `.part` to the first free name: `out_path` first, then `-2`, `-3`... A name that exists is
+/// skipped (link_new refuses to replace it, so a file created after the exists check is safe); a refusal on a
+/// name that does not exist is a real write failure.
+fn publish(plan: ExportPlan) -> ExportEnd needs { Store } {
+    let cand = plan.out_path.clone()
+    let n: u64 = 1
+    while n < 1000 {
+        if cand != plan.src {
+            let ok = try { Store.link_new(plan.part_path.clone(), cand.clone())?; true } catch { _ => false }
+            if ok { return .Saved(cand) }
+            if !Store.exists(cand.clone()) { return .Failed(AppError.DiskFull) }
+        }
+        n = n + 1
+        cand = out_candidate(plan.src.clone(), n)
+    }
+    .Failed(AppError.ExportFailed("no free output name"))
+}
+
+/// The child has ended with `code` (127 could not start, -1 aborted). Exit 0 publishes; anything else publishes
+/// nothing. The `.part` is removed on every path.
+pub fn export_finish(plan: ExportPlan, code: i32) -> ExportEnd needs { Store } {
+    defer drop_part(plan.part_path.clone())
+    if code == 127 { return .Failed(AppError.FfmpegMissing) }
+    if code == -1 { return .Failed(AppError.Cancelled) }
+    if code != 0 { return .Failed(AppError.ExportFailed("ffmpeg exit ${code}")) }
+    if plan.out_path == plan.src { return .Failed(AppError.ExportFailed("output is the source")) }
+    publish(plan)
+}

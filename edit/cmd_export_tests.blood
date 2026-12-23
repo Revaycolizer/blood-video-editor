@@ -1,0 +1,65 @@
+namespace blood_video_editor
+
+// Export builders: argument lists only (specs 4). Plans come from export_plan(); tclip() lives in strip_tests.blood.
+
+fn xat(a: Vec<str>, want: str) -> u64 {
+    let i: u64 = 0
+    while i < a.len() {
+        if a[i] == want { return i }
+        i = i + 1
+    }
+    a.len()
+}
+
+fn xplan(src: str, in_ms: u64, out_ms: u64, keys: Vec<u64>) -> ExportPlan {
+    let c = tclip(src, 1, 2, 320, 180, 3000)
+    export_plan(c, Trim.make(in_ms, out_ms, 3000), keys, "/v/o-trim.mp4")
+}
+
+fn xhas(a: Vec<str>, want: Vec<str>) -> bool {
+    let i = xat(a.clone(), want[0].clone())
+    if i + want.len() > a.len() { return false }
+    let k: u64 = 0
+    while k < want.len() {
+        if a[i + k] != want[k] { return false }
+        k = k + 1
+    }
+    true
+}
+
+test "export_copy_argv" {
+    let p = xplan("/v/a.mp4", 1000, 2000, [0, 1000, 2000])
+    assert p.mode == ExportMode.Copy
+    let a = export_argv(p)
+    assert a[0] == ffmpeg_path() && xat(a.clone(), "-ss") < xat(a.clone(), "-i")
+    assert xhas(a.clone(), ["-nostdin", "-v", "error", "-y", "-ss", "1.000", "-i", "/v/a.mp4", "-t", "1.000"])
+    assert xhas(a.clone(), ["-c", "copy", "-movflags", "+faststart", "-progress", "pipe:1", "-stats_period", "0.25"])
+    assert a[a.len() - 3] == "-f" && a[a.len() - 2] == "mp4" && a[a.len() - 1] == "/v/o-trim.mp4.part"
+    assert xat(a.clone(), "libx264") == a.len()
+}
+
+test "export_reencode_argv" {
+    let p = xplan("/v/a.mp4", 500, 2500, [0, 1000, 2000])
+    assert p.mode == ExportMode.Reencode
+    let a = export_argv(p)
+    assert xhas(a.clone(), ["-ss", "0.500", "-i", "/v/a.mp4", "-t", "2.000"])
+    assert xhas(a.clone(), ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-c:a", "copy"])
+    assert xat(a.clone(), "-ss") < xat(a.clone(), "-i") && xat(a.clone(), "-c") == a.len()
+    assert xhas(a.clone(), ["-movflags", "+faststart", "-progress", "pipe:1", "-stats_period", "0.25", "-f", "mp4"])
+    assert a[a.len() - 1] == "/v/o-trim.mp4.part"
+}
+
+test "export_argv_special_chars" {
+    let w = "/v/a b\"c;d$(x).mp4"
+    let a = export_argv(xplan(w, 0, 1000, []))
+    assert a[xat(a.clone(), "-i") + 1] == w && xat(a.clone(), "-ss") < xat(a.clone(), "-i")
+    let b = export_argv(xplan("-evil.mp4", 0, 1000, []))
+    assert b[xat(b.clone(), "-i") + 1] == "./-evil.mp4"
+    // keyframe probe: argument list, interval around in and out only, path last
+    let k = keyframe_argv(w, 1500, 2500)
+    assert k[0] == ffprobe_path() && k[k.len() - 1] == w
+    assert xhas(k.clone(), ["-select_streams", "v:0", "-read_intervals", "1.500%+#2,2.500%+#2"])
+    assert xhas(k.clone(), ["-show_entries", "packet=pts_time,flags", "-of", "csv=p=0"])
+    let k2 = keyframe_argv("-x.mp4", 0, 9)
+    assert k2[k2.len() - 1] == "./-x.mp4"
+}

@@ -1,0 +1,67 @@
+namespace blood_video_editor
+
+// Failures leave the source and an existing output byte for byte as they were, and no `.part` behind.
+// Helpers xclip, xtrim, xkeys, xseed, xread, xsaved, xfailed come from export_tests.blood.
+
+test "export_exit1_source_and_old_output_unchanged" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        xseed("/v/a-trim.mp4", "OLD")?
+        xseed("/v/a-trim-2.mp4.part", "HALF")?
+        let t = Table.new()
+        Table.script(mut t, xkeys(), 0)
+        Table.script(mut t, ["out_time_ms=100000\n"], 1)
+        let r = export_run(mut t, xclip(), xtrim())
+        Table.close(move t)
+        assert xfailed(r) == "export failed: ffmpeg exit 1"
+        assert xread("/v/a.mp4") == "SRC" && xread("/v/a-trim.mp4") == "OLD"
+        assert !Store.exists("/v/a-trim-2.mp4.part") && !Store.exists("/v/a-trim-2.mp4")
+    }
+}
+
+test "export_cancel_aborts" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        xseed("/v/a-trim.mp4.part", "HALF")?
+        let t = Table.new()
+        Table.script(mut t, xkeys(), 0)
+        Table.script(mut t, ["out_time_ms=100000\n", "out_time_ms=200000\n"], 0)
+        let j = export_start(mut t, xclip(), xtrim())
+        assert xpct(export_poll(mut t, mut j)) == 10
+        export_cancel(mut t, j.clone())
+        // the child was aborted (code -1, not a normal exit) and the temp file is gone
+        assert Proc.try_wait(mut t, j.k) == Option.Some(-1)
+        Table.close(move t)
+        assert !Store.exists("/v/a-trim.mp4.part") && !Store.exists("/v/a-trim.mp4")
+        assert xread("/v/a.mp4") == "SRC"
+    }
+}
+
+test "export_disk_full" {
+    provide { Store.Full, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        xseed("/v/a-trim.mp4", "OLD")?
+        xseed("/v/a-trim-2.mp4.part", "NEW")?
+        let t = Table.new()
+        Table.script(mut t, xkeys(), 0)
+        Table.script(mut t, ["out_time_ms=1000000\n"], 0)
+        let r = export_run(mut t, xclip(), xtrim())
+        Table.close(move t)
+        assert xfailed(r) == "disk full"
+        assert xread("/v/a.mp4") == "SRC" && xread("/v/a-trim.mp4") == "OLD" && !Store.exists("/v/a-trim-2.mp4")
+    }
+}
+
+test "export_spawn_fails" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        let t = Table.new()
+        Table.script(mut t, [], 127)
+        Table.script(mut t, [], 127)
+        let r = export_run(mut t, xclip(), xtrim())
+        // ffprobe could not start: no keyframes, so re-encode is planned; ffmpeg could not start either
+        assert xfailed(r) == "ffmpeg is missing: install it" && Table.spawn_count(t) == 2
+        Table.close(move t)
+        assert xread("/v/a.mp4") == "SRC" && !Store.exists("/v/a-trim.mp4.part") && !Store.exists("/v/a-trim.mp4")
+    }
+}

@@ -1,0 +1,70 @@
+namespace blood_video_editor
+
+pub enum ExportPoll { Running(u64), Done(ExportPlan), Failed(AppError) }
+
+/// One export: the plan, its ONE ffmpeg child, the unfinished progress line and the percent reached so far.
+pub struct ExportJob { pub plan: ExportPlan, pub k: Handle, pub carry: str, pub pct: u64 }
+
+/// First `<stem>-trim[-N].mp4` that does not exist and is not the source.
+fn free_out(src: str) -> str needs { Store } {
+    let n: u64 = 1
+    while n < 1000 {
+        let c = out_candidate(src.clone(), n)
+        if c != src && !Store.exists(c.clone()) { return c }
+        n = n + 1
+    }
+    out_candidate(src, n)
+}
+
+/// ONE ffprobe around in/out (not the whole file; a failed probe means no keyframes, so re-encode), the plan,
+/// then the ONE ffmpeg child.
+pub fn export_start(mut t: Table, clip: Clip, trim: Trim) -> ExportJob needs { Proc, Store } {
+    let probe = proc_run(mut t, keyframe_argv(clip.path.clone(), trim.start(), trim.end()))
+    let keys = if probe.code == 0 { parse_keyframes(probe.text.clone()) } else { [] }
+    let plan = export_plan(clip.clone(), trim, keys, free_out(clip.path.clone()))
+    let k = Proc.spawn(mut t, export_argv(plan.clone()))
+    ExportJob { plan, k, carry: "", pct: 0 }
+}
+
+fn note(mut j: ExportJob, text: str) {
+    let (at, _, carry) = parse_progress(text, j.carry.clone())
+    j.carry = carry
+    if at is .Some(ms) {
+        let p = progress_percent(ms, j.plan.out_ms - j.plan.in_ms)
+        if p > j.pct { j.pct = p }
+    }
+}
+
+/// One Tick: read progress for at most POLL_MS. On exit, publish (or not) and report.
+pub fn export_poll(mut t: Table, mut j: ExportJob) -> ExportPoll needs { Proc, Store } {
+    let c = Proc.poll(mut t, j.k, POLL_MS)
+    note(mut j, c.text.clone())
+    if !c.done { return .Running(j.pct) }
+    let code = match Proc.try_wait(mut t, j.k) { .Some(n) => n, .None => -1 }
+    match export_finish(j.plan.clone(), code) {
+        .Saved(path) => .Done(ExportPlan {
+            mode: j.plan.mode.clone(), reason: j.plan.reason.clone(), in_ms: j.plan.in_ms, out_ms: j.plan.out_ms,
+            late_end: j.plan.late_end, src: j.plan.src.clone(), out_path: path.clone(), part_path: j.plan.part_path.clone(),
+        })
+        .Failed(e) => .Failed(e)
+    }
+}
+
+/// Cancel or window close: abort the child and remove the `.part` (nothing is published).
+pub fn export_cancel(mut t: Table, j: ExportJob) needs { Proc, Store } {
+    Proc.abort(mut t, j.k)
+    drop_part(j.plan.part_path.clone())
+}
+
+/// Poll to the end (bounded; a child that never finishes is aborted). For tests and headless use.
+pub fn export_run(mut t: Table, clip: Clip, trim: Trim) -> ExportPoll needs { Proc, Store } {
+    let j = export_start(mut t, clip, trim)
+    let n: u64 = 0
+    while n < 20000 {
+        let p = export_poll(mut t, mut j)
+        if !(p is .Running(_)) { return p }
+        n = n + 1
+    }
+    export_cancel(mut t, j.clone())
+    .Failed(AppError.Cancelled)
+}
