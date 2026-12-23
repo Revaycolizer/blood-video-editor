@@ -1,0 +1,33 @@
+namespace blood_video_editor
+
+// One still frame for the preview (UI section 5.2): at most 640x360, even sides, raw rgba in a temp file.
+const BOX_W: u64 = 640
+const BOX_H: u64 = 360
+
+/// Nearest even side, at least 2 (ffmpeg yuv/rgba scalers want even sizes).
+fn even(num: u64, den: u64) -> u64 {
+    let x = (num + den) / (2 * den)
+    (if x < 1 { 1 } else { x }) * 2
+}
+
+/// The clip scaled to fit inside the box, aspect kept (small clips scale up). No size known: the box.
+pub fn frame_size(clip: Clip) -> (u64, u64) {
+    let w = clip.width.to_u64()
+    let h = clip.height.to_u64()
+    if w == 0 || h == 0 { return (BOX_W, BOX_H) }
+    if w * BOX_H >= h * BOX_W { return (BOX_W, even(BOX_W * h, w)) }
+    (even(BOX_H * w, h), BOX_H)
+}
+
+/// Seconds with 3 decimals, `1.234`.
+pub fn fmt_ss(ms: u64) -> str { "${ms / 1000}.${pad(ms % 1000, 3)}" }
+
+/// `-ss` BEFORE `-i` (seeks, never decodes from the start); one frame; scale in the same call; written to
+/// the file `out` (like the strip job), never a pipe.
+pub fn frame_argv(clip: Clip, ms: u64, out: str) -> Vec<str> {
+    let (pw, ph) = frame_size(clip.clone())
+    [
+        ffmpeg_path(), "-nostdin", "-v", "error", "-ss", fmt_ss(ms), "-i", safe_path(clip.path),
+        "-frames:v", "1", "-vf", "scale=${pw}:${ph}", "-f", "rawvideo", "-pix_fmt", "rgba", out.clone(),
+    ]
+}

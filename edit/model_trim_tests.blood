@@ -1,0 +1,81 @@
+namespace blood_video_editor
+
+// Pure: TrimMsg through step(), no process, no clock. tclip() lives in strip_tests.blood.
+
+fn opened() -> AppState {
+    let c = tclip("/v/a.mp4", 1, 2, 320, 180, 3000)
+    let (s, _) = step(AppState.new(), Msg.Trim(TrimMsg.Clip(c)), 0)
+    s
+}
+
+fn tr(move s: AppState, m: TrimMsg, now: u64) -> AppState {
+    let (n, _) = step(move s, Msg.Trim(m.clone()), now)
+    n
+}
+
+fn span(s: AppState) -> (u64, u64) { match s.trim.trim.clone() { .Some(t) => (t.start(), t.end()), .None => (0, 0) } }
+
+fn img() -> StripImg { StripImg { w: 1, h: 1, bytes: [9, 9, 9, 9] } }
+
+test "model_moving_true_dragging" {
+    let s = opened()
+    assert !moving(s.clone(), 0) && span(s.clone()) == (0, 3000)
+    // dragging a handle keeps the loop timer on
+    let s = tr(s, TrimMsg.DragStart(Which.In), 0)
+    assert moving(s.clone(), 0)
+    // release fires the exact frame: still moving while it is in flight, idle once it lands
+    let s = tr(s, TrimMsg.DragEnd, 10)
+    let seq = s.trim.scrub.seq
+    assert !s.trim.is_dragging() && s.trim.scrub.inflight.is_some() && moving(s.clone(), 10) && seq == 1
+    let s = tr(s, TrimMsg.FrameReady(seq, img()), 20)
+    assert !moving(s, 20)
+}
+
+test "model_trim_drag_updates_range" {
+    let s = tr(opened(), TrimMsg.DragStart(Which.In), 0)
+    let s = tr(s, TrimMsg.DragMove(0.5), 1)
+    assert span(s.clone()) == (1500, 3000) && s.trim.scrub.want_ms == 1500
+    // past the other handle: clamps MIN_SPAN before it, the preview follows the clamped handle
+    let s = tr(s, TrimMsg.DragMove(2.0), 2)
+    assert span(s.clone()) == (2900, 3000) && s.trim.scrub.want_ms == 2900
+    // cancel restores the range from before the drag
+    let s = tr(s, TrimMsg.DragCancel, 3)
+    assert span(s.clone()) == (0, 3000) && !s.trim.is_dragging()
+    // the playhead handle scrubs without touching the range
+    let s = tr(s, TrimMsg.DragStart(Which.Head), 4)
+    let s = tr(s, TrimMsg.DragMove(0.25), 5)
+    assert span(s.clone()) == (0, 3000) && s.trim.scrub.want_ms == 750
+    let s = tr(s, TrimMsg.DragEnd, 6)
+    // keyboard (UI section 6): Nudge moves a handle by the delta and clamps
+    let s = tr(s, TrimMsg.Nudge { which: Which.In, delta_ms: 1000 }, 7)
+    assert span(s.clone()) == (1000, 3000)
+    let s = tr(s, TrimMsg.Nudge { which: Which.Out, delta_ms: -500 }, 8)
+    assert span(s.clone()) == (1000, 2500)
+    let s = tr(s, TrimMsg.Nudge { which: Which.Out, delta_ms: -99_000 }, 9)
+    assert span(s.clone()) == (1000, 1100)
+    let s = tr(s, TrimMsg.Nudge { which: Which.In, delta_ms: -99_000 }, 10)
+    assert span(s.clone()) == (0, 1100)
+    let s = tr(s, TrimMsg.Nudge { which: Which.Out, delta_ms: 99_000 }, 11)
+    assert span(s) == (0, 3000)
+}
+
+test "frame_fail_keeps_last" {
+    let s = tr(opened(), TrimMsg.DragStart(Which.Head), 0)
+    let s = tr(s, TrimMsg.DragMove(0.5), 1)
+    let s = tr(s, TrimMsg.ScrubTick, 2)
+    let s = tr(s, TrimMsg.FrameReady(1, img()), 3)
+    assert s.trim.frame.is_some() && !s.trim.preview_failed
+    let s = tr(s, TrimMsg.DragMove(1.0), 50)
+    let s = tr(s, TrimMsg.ScrubTick, 50)
+    assert s.trim.scrub.seq == 2
+    // a stale failure (seq 1) is ignored; the newest one marks the preview and keeps the last frame
+    let s = tr(s, TrimMsg.FrameFailed(1), 60)
+    assert !s.trim.preview_failed
+    let s = tr(s, TrimMsg.FrameFailed(2), 61)
+    assert s.trim.preview_failed && s.trim.frame.is_some() && s.trim.scrub.inflight.is_none()
+    // the next frame that lands clears the mark
+    let s = tr(s, TrimMsg.DragMove(0.1), 120)
+    let s = tr(s, TrimMsg.ScrubTick, 120)
+    let s = tr(s, TrimMsg.FrameReady(3, img()), 130)
+    assert !s.trim.preview_failed
+}

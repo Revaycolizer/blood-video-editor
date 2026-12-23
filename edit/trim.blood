@@ -1,0 +1,48 @@
+namespace blood_video_editor
+
+// Trim maths (spec section 3). Pure: no ui, no process, no clock. All times in ms.
+// Invariant: 0 <= in < out <= dur and out - in >= MIN_SPAN (for any clip at least MIN_SPAN long).
+// The only ways to get a Trim are the constructors below, and they all clamp.
+pub const MIN_SPAN: u64 = 100
+
+/// The kept range of the open clip. Fields are priv: other packages cannot build or write one.
+@derive(Eq)
+pub struct Trim { priv in_ms: u64, priv out_ms: u64 }
+
+pub fn Trim.start(t: Trim) -> u64 { t.in_ms }
+pub fn Trim.end(t: Trim) -> u64 { t.out_ms }
+
+/// Both handles clamped: out to [0, dur], then in to [0, out - MIN_SPAN] (saturating at 0).
+pub fn Trim.make(in_ms: u64, out_ms: u64, dur: u64) -> Trim {
+    let o = if out_ms > dur { dur } else { out_ms }
+    let room = if o > MIN_SPAN { o - MIN_SPAN } else { 0 }
+    Trim { in_ms: if in_ms > room { room } else { in_ms }, out_ms: o }
+}
+
+/// The whole clip.
+pub fn Trim.full(clip: Clip) -> Trim { Trim.make(0, clip.duration_ms, clip.duration_ms) }
+
+/// Drag the In handle to `ms`: stops MIN_SPAN before Out.
+pub fn Trim.move_in(t: Trim, ms: u64, dur: u64) -> Trim { Trim.make(ms, t.out_ms, dur) }
+
+/// Drag the Out handle to `ms`: stops MIN_SPAN after In, and at the duration.
+pub fn Trim.move_out(t: Trim, ms: u64, dur: u64) -> Trim {
+    let floor = t.in_ms + MIN_SPAN
+    let lo = if floor > dur { dur } else { floor }
+    let hi = if ms > dur { dur } else { ms }
+    Trim.make(t.in_ms, if hi < lo { lo } else { hi }, dur)
+}
+
+/// Pointer ratio along the strip (0..1, clamped) to a time, rounded to the nearest ms.
+pub fn x_to_ms(ratio: f64, dur: u64) -> u64 {
+    let r = if ratio < 0.0 { 0.0 } else if ratio > 1.0 { 1.0 } else { ratio }
+    let ms = (r * dur.to_f64() + 0.5).to_u64()
+    if ms > dur { dur } else { ms }
+}
+
+/// Time to a ratio along the strip, clamped to 0..1 (an empty clip is 0).
+pub fn ms_to_ratio(ms: u64, dur: u64) -> f64 {
+    if dur == 0 { return 0.0 }
+    if ms >= dur { return 1.0 }
+    ms.to_f64() / dur.to_f64()
+}

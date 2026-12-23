@@ -6,13 +6,16 @@ pub fn step(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effec
     match msg {
         .Open(m) => {
             let (o, fx) = step_open(state.open, m)
-            (AppState { open: o, strip: state.strip, trim: TrimState {}, export: ExportState {}, fluid: FluidState {} }, fx)
+            (AppState { open: o, strip: state.strip, trim: state.trim, export: ExportState {}, fluid: FluidState {} }, fx)
         }
         .Strip(m) => {
             let (st, fx) = step_strip(state.strip, m.clone())
-            (AppState { open: state.open, strip: st, trim: TrimState {}, export: ExportState {}, fluid: FluidState {} }, fx)
+            (AppState { open: state.open, strip: st, trim: state.trim, export: ExportState {}, fluid: FluidState {} }, fx)
         }
-        .Trim(_) => (state, [])
+        .Trim(m) => {
+            let (t, fx) = step_trim(state.trim, m.clone(), now_ms)
+            (AppState { open: state.open, strip: state.strip, trim: t, export: ExportState {}, fluid: FluidState {} }, fx)
+        }
         .Export(_) => (state, [])
         .Fluid(_) => (state, [])
         .Tick => (state, [])

@@ -1,10 +1,8 @@
 namespace blood_video_editor
 
 // Placeholders: later cards replace each unit with its real state and messages (one field, one variant).
-pub struct TrimState {}
 pub struct ExportState {}
 pub struct FluidState {}
-pub enum TrimMsg { Todo }
 pub enum ExportMsg { Todo }
 pub enum FluidMsg { Todo }
 
@@ -28,7 +26,7 @@ pub enum Msg {
 
 pub fn AppState.new() -> AppState {
     AppState {
-        open: OpenState.new(), strip: StripState.Idle, trim: TrimState {},
+        open: OpenState.new(), strip: StripState.Idle, trim: TrimState.new(),
         export: ExportState {}, fluid: FluidState {},
     }
 }
@@ -36,5 +34,5 @@ pub fn AppState.new() -> AppState {
 /// True while anything animates or works, so the loop keeps its FRAME_MS timer. Each feature ORs in its own
 /// `moving_x`; only the fluid term takes the busy flag (T5.2). `now_ms` comes from the loop's Clock.
 pub fn moving(s: AppState, now_ms: u64) -> bool {
-    moving_open(s.open) || moving_strip(s.strip)
+    moving_open(s.open) || moving_strip(s.strip) || moving_trim(s.trim)
 }

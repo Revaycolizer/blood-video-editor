@@ -1,0 +1,91 @@
+namespace blood_video_editor
+
+// Scrub state machine (spec F3). Pure: no process, no clock; the loop passes `now_ms` and runs the Fire.
+// Rules: at most ONE frame job in flight; a fire is due at most every DEBOUNCE_MS and only when the wanted
+// time is >= 1 frame from the last fired one; a reply is applied only if it is the newest fire (stale drop);
+// a slow frame (> ABORT_MS) is aborted when a newer fire is due.
+pub const DEBOUNCE_MS: u64 = 40
+pub const ABORT_MS: u64 = 150
+
+/// The one running frame job: its seq, the time it decodes, and when it started.
+pub struct Flight { pub seq: u64, pub ms: u64, pub at: u64 }
+
+/// A request for the loop: decode the frame at `ms`; `abort_prev` = abort the running job first.
+pub struct Fire { pub seq: u64, pub ms: u64, pub abort_prev: bool }
+
+/// want_ms: where the pointer is. seq: newest fire. applied: newest seq shown. fired_ms/shown_ms: time of
+/// the newest fire / of the frame on screen. before: the time at drag start (for cancel).
+pub struct Scrub {
+    pub want_ms: u64, pub seq: u64, pub applied: u64, pub inflight: Option<Flight>,
+    pub fired_ms: Option<u64>, pub shown_ms: Option<u64>, pub last_fire: Option<u64>,
+    pub before: Option<u64>, pub frame_ms: u64,
+}
+
+pub fn Scrub.new(frame_ms: u64) -> Scrub {
+    Scrub {
+        want_ms: 0, seq: 0, applied: 0, inflight: .None, fired_ms: .None, shown_ms: .None,
+        last_fire: .None, before: .None, frame_ms: if frame_ms < 1 { 1 } else { frame_ms },
+    }
+}
+
+pub fn Scrub.begin(mut s: Scrub, ms: u64) { s.want_ms = ms; s.before = .Some(ms) }
+
+pub fn Scrub.moved(mut s: Scrub, ms: u64) { s.want_ms = ms }
+
+fn far(a: u64, b: u64, frame_ms: u64) -> bool { (if a > b { a - b } else { b - a }) >= frame_ms }
+
+/// Due when the wanted time is a frame away from the last fire, the debounce has passed, and either nothing
+/// runs or the running job is slower than ABORT_MS.
+pub fn Scrub.should_fire(s: Scrub, now_ms: u64) -> bool {
+    if s.fired_ms is .Some(f) { if !far(f, s.want_ms, s.frame_ms) { return false } }
+    if s.last_fire is .Some(t) { if now_ms < t + DEBOUNCE_MS { return false } }
+    match s.inflight.clone() { .None => true, .Some(f) => now_ms > f.at + ABORT_MS }
+}
+
+fn launch(mut s: Scrub, ms: u64, now_ms: u64) -> Option<Fire> {
+    let abort_prev = s.inflight.is_some()
+    s.seq = s.seq + 1
+    s.inflight = .Some(Flight { seq: s.seq, ms, at: now_ms })
+    s.fired_ms = .Some(ms)
+    s.last_fire = .Some(now_ms)
+    .Some(Fire { seq: s.seq, ms, abort_prev })
+}
+
+pub fn Scrub.tick(mut s: Scrub, now_ms: u64) -> Option<Fire> {
+    if !s.should_fire(now_ms) { return .None }
+    launch(mut s, s.want_ms, now_ms)
+}
+
+/// A frame came back: true = show it (it is the newest fire), false = drop it (stale).
+pub fn Scrub.reply(mut s: Scrub, seq: u64) -> bool {
+    if seq != s.seq || seq <= s.applied { return false }
+    s.applied = seq
+    s.shown_ms = s.fired_ms
+    s.inflight = .None
+    true
+}
+
+/// The frame job failed: free the slot, keep the last frame.
+pub fn Scrub.failed(mut s: Scrub, seq: u64) {
+    if s.inflight.clone() is .Some(f) { if f.seq == seq { s.inflight = .None } }
+}
+
+/// Drag released: the exact ms is fired now, ignoring the debounce, unless it is already the newest fire.
+pub fn Scrub.end(mut s: Scrub, ms: u64, now_ms: u64) -> Option<Fire> {
+    s.want_ms = ms
+    s.before = .None
+    if s.fired_ms == Option.Some(ms) { return .None }
+    launch(mut s, ms, now_ms)
+}
+
+/// Drag cancelled: back to the time at drag start. Pending replies become stale; true = abort the running job.
+/// The restored time is fired by the next tick when it differs from the frame on screen.
+pub fn Scrub.cancel(mut s: Scrub) -> bool {
+    let had = s.inflight.is_some()
+    if s.before is .Some(b) { s.want_ms = b }
+    s.before = .None
+    s.seq = s.seq + 1
+    s.inflight = .None
+    s.fired_ms = s.shown_ms.clone()
+    had
+}

@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+/// Which thing a drag moves: a trim handle, or only the preview playhead.
+@derive(Eq)
+pub enum Which { In, Out, Head }
+
+pub enum TrimMsg {
+    Clip(Clip),
+    DragStart(Which),
+    DragMove(f64),
+    DragEnd,
+    DragCancel,
+    Nudge { which: Which, delta_ms: i64 },
+    ScrubTick,
+    FrameReady(u64, StripImg),
+    FrameFailed(u64),
+}
+
+/// The drag in progress: what moves, and the range before it (cancel restores it).
+pub struct Drag { pub which: Which, pub before: Trim }
+
+/// trim: None until a clip opens. fire: the frame request the loop must take (`take_fire`); abort_old: the
+/// loop must abort the running frame job (a cancel dropped it). frame: the last good still, kept on failure.
+pub struct TrimState {
+    pub trim: Option<Trim>, pub dur: u64, pub scrub: Scrub, pub drag: Option<Drag>,
+    pub frame: Option<StripImg>, pub preview_failed: bool, pub fire: Option<Fire>, pub abort_old: bool,
+}
+
+pub fn TrimState.new() -> TrimState {
+    TrimState {
+        trim: .None, dur: 0, scrub: Scrub.new(33), drag: .None, frame: .None,
+        preview_failed: false, fire: .None, abort_old: false,
+    }
+}
+
