@@ -1,0 +1,55 @@
+namespace blood_video_editor
+
+// Export panel on a built tree (no window). `drawn`, `all_text` come from view_tests.blood, `tiles` from
+// view_strip_tests.blood and `trimmed` (a probed clip with its trim) from view_handles_tests.blood.
+
+fn exporting(pct: u64) -> AppState {
+    let s = trimmed()
+    s.export = ExportState.Exporting(ExportRun { pct, label: "re-encode: exact cut" })
+    s
+}
+
+fn with_export(e: ExportState) -> AppState {
+    let s = trimmed()
+    s.export = e.clone()
+    s
+}
+
+fn count_msgs(v: ui.View<Msg>, kind: u64) -> u64 {
+    let n: u64 = 0
+    for m in v.msgs.clone() {
+        let hit = match m {
+            .Export(ExportMsg.Start) => kind == 1
+            .Export(ExportMsg.Cancel) => kind == 2
+            .Export(ExportMsg.Dismiss) => kind == 3
+            .Export(ExportMsg.Reveal) => kind == 4
+            _ => false
+        }
+        if hit { n = n + 1 }
+    }
+    n
+}
+
+test "ui_export_panel_draws" {
+    // idle with a trim: the 120x36 Export button, no bar
+    let idle = drawn(trimmed())
+    assert tiles(idle, 120.0, 36.0) == 1 && tiles(idle, BAR_W, BAR_H) == 0 && count_msgs(idle, 1) == 1
+    // running: 8 px track, percent, mode label and Cancel; Export hidden and its message not wired
+    let run = drawn(exporting(42))
+    let t = all_text(run)
+    assert tiles(run, BAR_W, BAR_H) == 1 && tiles(run, 120.0, 36.0) == 0
+    assert t.contains("42%") && t.contains("Cancel") && t.contains("re-encode: exact cut") && !t.contains("Export")
+    assert count_msgs(run, 1) == 0 && count_msgs(run, 2) == 1
+    // done: path, Show in folder
+    let done = drawn(with_export(ExportState.Done("/v/a-trim.mp4")))
+    assert all_text(done).contains("Saved to /v/a-trim.mp4") && all_text(done).contains("Show in folder")
+    assert tiles(done, BAR_W, BAR_H) == 2 && count_msgs(done, 4) == 1  // track and the full fill
+    // failed: glyph, reason, Retry (starts again) and Dismiss; the bar stays at the progress reached
+    let bad = drawn(with_export(ExportState.Failed("export failed: ffmpeg exit 1", 30)))
+    let f = all_text(bad)
+    assert f.contains("!") && f.contains("Export failed: ffmpeg exit 1") && f.contains("Retry") && f.contains("Dismiss")
+    assert tiles(bad, BAR_W, BAR_H) == 1 && count_msgs(bad, 1) == 1 && count_msgs(bad, 3) == 1
+    // no clip: Export is disabled (no message) and the reason is written
+    let off = drawn(AppState.new())
+    assert count_msgs(off, 1) == 0 && all_text(off).contains("Open a clip to enable Export")
+}

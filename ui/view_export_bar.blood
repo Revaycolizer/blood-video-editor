@@ -1,0 +1,37 @@
+namespace blood_video_editor
+
+pub const BAR_W: f32 = 240.0
+pub const BAR_H: f32 = 8.0
+
+/// The 8 px track (#232930, radius 4) with the fill in `ink`. The fill follows the value with a 250 ms ease-out
+/// (a spring with no bounce); the percent text next to it is not animated (ui-reference section 8).
+pub fn export_bar(pct: u64, ink: ui.Color, mut v: ui.View<Msg>) {
+    let track = v.style(ui.Style { bg: .Some(c_border()), radius: R4 })
+    let ease = ui.Transition.Curve(ui.motion.Spring { duration: 0.25, bounce: 0.0 })
+    let fill = v.style(ui.Style { bg: .Some(ink), radius: R4, animate: true, transition: ease })
+    let w = BAR_W * (if pct > 100 { 100 } else { pct }).to_f32() / 100.0
+    v.stack("export_bar", ui.Box { w: ui.Sizing.fixed(BAR_W), h: ui.Sizing.fixed(BAR_H), style: track }) { mut v =>
+        v.rect("export_fill", ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(BAR_H), style: fill })
+    }
+}
+
+/// A quiet 36 high ghost button (border only): Cancel, Show in folder, Dismiss.
+pub fn ghost_button(key: str, label: str, move msg: Msg, mut v: ui.View<Msg>) {
+    let ghost = v.style(ui.Style {
+        border_w: 1.0, border: .Some(c_border()), radius: R6, color: .Some(c_quiet()), hover_color: .Some(c_text()),
+        hover_bg: .Some(c_raised()), pressed_bg: .Some(c_border()),
+        font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S16, S8),
+    })
+    v.button_box(key, label, ui.Sizing.Hug, ui.Sizing.fixed(36.0), ghost, msg)
+}
+
+/// Exporting (section 7): bar in accent, "42%" mono 13, the mode label, and a quiet Cancel at the right.
+pub fn export_running(r: ExportRun, mut v: ui.View<Msg>) {
+    let pct = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_text())
+    let note = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
+    export_bar(r.pct, c_accent(), mut v)
+    v.label_styled("${r.pct}%", pct)
+    user_label(mut v, r.label.clone(), note)
+    v.space()
+    ghost_button("export_cancel", "Cancel", Msg.Export(ExportMsg.Cancel), mut v)
+}

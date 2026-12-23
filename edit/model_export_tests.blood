@@ -16,7 +16,7 @@ fn mx_kind(e: ExportState) -> str {
         .Idle => "idle"
         .Exporting(r) => "exporting ${r.pct} ${r.label}"
         .Done(name) => "done ${name}"
-        .Failed(why) => "failed ${why}"
+        .Failed(why, _) => "failed ${why}"
     }
 }
 

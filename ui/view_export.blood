@@ -1,0 +1,61 @@
+namespace blood_video_editor
+
+fn export_primary(label: str, key: str, mut v: ui.View<Msg>) {
+    let primary = v.style(ui.Style {
+        bg: .Some(c_accent()), color: .Some(c_on_accent()), radius: R6,
+        hover_opacity: .Some(0.92), pressed_opacity: .Some(0.85),
+        font: ui.Font.aligned(T13, ui.FACE_SEMIBOLD, ui.TextAlign.Center), pad: ui.Insets.xy(S20, S8),
+    })
+    v.button_box(key, label, ui.Sizing.fixed(120.0), ui.Sizing.fixed(36.0), primary, Msg.Export(ExportMsg.Start))
+}
+
+/// The Export button (120x36, accent, dark label), or while there is nothing to export a flat disabled well that
+/// sends nothing, with the reason written beside it.
+fn export_button(s: AppState, mut v: ui.View<Msg>) {
+    if export_ready(s.open.clone(), s.trim.clone()) { export_primary("Export", "export", mut v); return }
+    let note = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
+    let off = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_faint())
+    let well = v.style(ui.Style { bg: .Some(c_raised()), radius: R6 })
+    let box = ui.Box { w: ui.Sizing.fixed(120.0), h: ui.Sizing.fixed(36.0), align: ui.Align.Center, justify: ui.Justify.Center, style: well }
+    v.label_styled(if s.open.clip.is_some() { "Finish trimming to enable Export" } else { "Open a clip to enable Export" }, note)
+    v.col("export_off", box) { mut v => v.label_styled("Export", off) }
+}
+
+/// "Export failed: <reason>": the model's text already starts with "export failed: " for ffmpeg errors.
+fn failed_line(why: str) -> str {
+    let rest = if why.starts_with("export failed: ") { why[15..why.len()].clone() } else { why.clone() }
+    "Export failed: ${rest}"
+}
+
+fn export_ended(e: ExportState, mut v: ui.View<Msg>) {
+    let glyph = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_danger())
+    let bad = text_style(mut v, T13, ui.FACE_MEDIUM, c_danger())
+    let good = text_style(mut v, T13, ui.FACE_MEDIUM, c_text())
+    match e {
+        .Done(path) => {
+            export_bar(100, c_ok(), mut v)
+            user_label(mut v, "Saved to ${path}", good)
+            v.space()
+            ghost_button("export_reveal", "Show in folder", Msg.Export(ExportMsg.Reveal), mut v)
+            export_primary("Export", "export", mut v)
+        }
+        .Failed(why, pct) => {
+            export_bar(pct, c_danger(), mut v)
+            v.label_styled("!", glyph)
+            user_label(mut v, failed_line(why), bad)
+            v.space()
+            export_primary("Retry", "export_retry", mut v)
+            ghost_button("export_dismiss", "Dismiss", Msg.Export(ExportMsg.Dismiss), mut v)
+        }
+        _ => {}
+    }
+}
+
+/// Footer right (or the whole footer while an export exists): Export, the running bar with Cancel, Done or Failed.
+pub fn view_export(s: AppState, mut v: ui.View<Msg>) {
+    match s.export.clone() {
+        .Idle => export_button(s, mut v)
+        .Exporting(r) => export_running(r, mut v)
+        e => export_ended(e, mut v)
+    }
+}

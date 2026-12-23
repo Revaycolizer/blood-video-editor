@@ -1,0 +1,72 @@
+namespace blood_video_editor
+
+/// The running export: its one job and the Clock reading at Start (for `export_ms`).
+pub struct ExpRun { pub job: ExportJob, pub t0: u64 }
+
+/// The mode label the panel shows (measured rule of spec section 4: copy may end up to one GOP late).
+fn mode_label(m: ExportMode) -> str {
+    if m == ExportMode.Copy { "copy: cut at frame boundary, length may differ by up to one GOP" } else { "re-encode: exact cut" }
+}
+
+/// Parent directory of a path (".": none).
+fn dir_of(path: str) -> str {
+    let i = path.len()
+    while i > 0 {
+        if path.byte(i - 1) == 47u8 { return if i == 1 { "/" } else { path[0..i - 1].clone() } }
+        i = i - 1
+    }
+    "."
+}
+
+/// Start (Retry too): the model is Exporting and no job runs yet: one ffprobe plus the one ffmpeg child.
+fn export_begin(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store } {
+    if a.lp.exp.is_some() || !moving_export(a.st.export.clone()) { return }
+    let c = match a.st.open.clip.clone() { .Some(c) => c, .None => return }
+    let t = match a.st.trim.trim.clone() { .Some(t) => t, .None => return }
+    let job = export_start(mut a.lp.table, c, t)
+    more.push(Msg.Export(ExportMsg.Planned(mode_label(job.plan.mode.clone()))))
+    a.lp.exp = .Some(ExpRun { job, t0: now_ms })
+}
+
+/// Window close and Cancel: abort the ffmpeg child and remove the `.part`; nothing is published.
+pub fn export_exit(mut a: App) needs { Proc, Store } {
+    let slot = std.mem.replace(mut a.lp.exp, .None)
+    match slot {
+        .Some(r) => export_cancel(mut a.lp.table, r.job.clone())
+        .None => {}
+    }
+}
+
+/// After the model stepped an Export message: the effect the loop owes (start, cancel, reveal).
+pub fn export_note(mut a: App, m: ExportMsg, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store } {
+    match m {
+        .Start => export_begin(mut a, now_ms, mut more)
+        .Cancel => export_exit(mut a)
+        .Reveal => {
+            if a.st.export.clone() is .Done(p) { let _ = Proc.spawn(mut a.lp.table, ["xdg-open", dir_of(p)]) }
+        }
+        _ => {}
+    }
+}
+
+/// One poll of the export child per Tick (no busy loop: `export_poll` waits at most POLL_MS). The answer is a message.
+pub fn poll_export(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store, std.sys.Env, std.sys.Stdio } {
+    let slot = std.mem.replace(mut a.lp.exp, .None)
+    match slot {
+        .None => {}
+        .Some(r) => {
+            match export_poll(mut a.lp.table, mut r.job) {
+                .Running(p) => {
+                    more.push(Msg.Export(ExportMsg.Progress(p)))
+                    a.lp.exp = .Some(r)
+                }
+                .Done(plan) => {
+                    let tag = if plan.mode == ExportMode.Copy { " mode=copy" } else { " mode=reencode" }
+                    emit_tag("export_ms", now_ms - r.t0, tag)
+                    more.push(Msg.Export(ExportMsg.Finished(plan.out_path.clone())))
+                }
+                .Failed(e) => more.push(Msg.Export(ExportMsg.Failed(e)))
+            }
+        }
+    }
+}

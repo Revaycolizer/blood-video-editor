@@ -4,8 +4,8 @@ namespace blood_video_editor
 pub struct ExportRun { pub pct: u64, pub label: str }
 
 /// Idle until the Export button; Exporting while the job runs (a timer is wanted); Done(name) and Failed(why)
-/// stay until Start (Retry) or Dismiss.
-pub enum ExportState { Idle, Exporting(ExportRun), Done(str), Failed(str) }
+/// stay until Start (Retry) or Dismiss. Failed keeps the percent reached (the bar stays there).
+pub enum ExportState { Idle, Exporting(ExportRun), Done(str), Failed(str, u64) }
 
 pub enum ExportMsg {
     Start,
@@ -15,6 +15,7 @@ pub enum ExportMsg {
     Failed(AppError),
     Cancel,
     Dismiss,
+    Reveal,
 }
 
 pub fn ExportState.pct(s: ExportState) -> u64 { match s { .Exporting(r) => r.pct, _ => 0 } }
@@ -60,7 +61,7 @@ fn step_running(r: ExportRun, m: ExportMsg) -> (ExportState, Vec<Effect>) {
         .Finished(name) => (ExportState.Done(name.clone()), [])
         .Failed(e) => {
             let why = user_text(e)
-            (ExportState.Failed(why.clone()), [Effect.ShowError(why)])
+            (ExportState.Failed(why.clone(), r.pct), [Effect.ShowError(why)])
         }
         _ => (ExportState.Exporting(r.clone()), [])
     }

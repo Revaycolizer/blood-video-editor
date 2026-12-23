@@ -1,0 +1,61 @@
+namespace blood_video_editor
+
+// Export through `on` with scripted ffprobe/ffmpeg (Proc.Fake) and the files on MemFs. `trimmed`, `tick`, `xkeys`
+// and `xseed` come from the other test files.
+
+fn export_app() -> App needs { std.sys.Fs } fails { std.sys.IoError } {
+    xseed("/v/a.mp4", "SRC")?
+    xseed("/v/a-trim.mp4.part", "NEW")?
+    let a = App.new()
+    a.st = trimmed()
+    Table.script(mut a.lp.table, xkeys(), 0)
+    Table.script(mut a.lp.table, ["out_time_ms=1500000\n", "out_time_ms=3000000\nprogress=end\n"], 0)
+    a
+}
+
+fn pct_of(a: App) -> u64 { ExportState.pct(a.st.export.clone()) }
+
+test "update_export_progress_updates" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = export_app()?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Export(ExportMsg.Start), mut cmds)
+        // one ffprobe for the keyframes and one ffmpeg; the mode label is set; a Tick is armed while it runs
+        let labelled = match a.st.export.clone() { .Exporting(r) => r.label.starts_with("copy:"), _ => false }
+        assert Table.spawn_count(a.lp.table) == 2 && labelled && cmds.len() == 1 && a.lp.tick_armed
+        let _ = tick(mut a)
+        assert pct_of(a) == 50
+        let _ = tick(mut a)
+        assert pct_of(a) == 100
+        let _ = tick(mut a)
+        let saved = match a.st.export.clone() { .Done(p) => p == "/v/a-trim.mp4", _ => false }
+        assert saved && Store.exists("/v/a-trim.mp4") && !Store.exists("/v/a-trim.mp4.part")
+        assert !moving(a.st, 0) && tick(mut a) == 0 && Table.spawn_count(a.lp.table) == 2
+        App.close(move a)
+    }
+}
+
+test "loop_exit_aborts_export" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = export_app()?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Export(ExportMsg.Start), mut cmds)
+        assert Store.exists("/v/a-trim.mp4.part") && a.lp.table.code[1].is_none()
+        // window close: the loop's exit path aborts the ffmpeg child (handle 1) and removes the .part
+        export_exit(mut a)
+        assert a.lp.table.code[1] == Option.Some(-1) && !Store.exists("/v/a-trim.mp4.part") && Store.exists("/v/a.mp4")
+        App.close(move a)
+    }
+}
+
+test "update_export_cancel_removes_part" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = export_app()?
+        let cmds = ui.Cmds.new<Msg>()
+        on(mut a, Msg.Export(ExportMsg.Start), mut cmds)
+        on(mut a, Msg.Export(ExportMsg.Cancel), mut cmds)
+        assert a.st.export is .Idle && a.lp.table.code[1] == Option.Some(-1) && !Store.exists("/v/a-trim.mp4.part")
+        assert !Store.exists("/v/a-trim.mp4")
+        App.close(move a)
+    }
+}

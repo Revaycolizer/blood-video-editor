@@ -30,6 +30,7 @@ pub fn c_quiet() -> ui.Color { rgb(0x9a9fa6u32) }
 pub fn c_faint() -> ui.Color { rgb(0x73787fu32) }
 pub fn c_accent() -> ui.Color { rgb(0xe8605bu32) }
 pub fn c_on_accent() -> ui.Color { rgb(0x080b0fu32) }
+pub fn c_ok() -> ui.Color { rgb(0x7ccd8eu32) }
 pub fn c_danger() -> ui.Color { rgb(0xfb9890u32) }
 pub fn c_panel_fill() -> ui.Color { ui.Color.from_rgb(0x0f1216u32, 0.90) }
 pub fn c_highlight() -> ui.Color { ui.Color.from_rgb(0xffffffu32, 0.06) }

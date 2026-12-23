@@ -26,9 +26,13 @@ pub fn view_labels(s: AppState, mut v: ui.View<Msg>) {
     let (a, b, c) = trim_labels(t)
     let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(44.0), gap: S20, align: ui.Align.Center, pad: ui.Insets { left: OVER, right: OVER } }
     v.row("footer", box) { mut v =>
-        pair("In", a, mut v)
-        pair("Out", b, mut v)
-        pair("Length", c, mut v)
+        if s.export is .Idle {
+            pair("In", a, mut v)
+            pair("Out", b, mut v)
+            pair("Length", c, mut v)
+            v.space()
+        }
+        view_export(s, mut v)
     }
 }
 
