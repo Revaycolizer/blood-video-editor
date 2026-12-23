@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+/// Format, plain text: the one output format the engine writes (mp4, H.264 when it re-encodes). Not a dropdown.
+fn format_row(mut v: ui.View<Msg>) {
+    let q = text_style(mut v, T11, ui.FACE_MEDIUM, c_quiet())
+    let tx = text_style(mut v, T13, ui.FACE_REGULAR, c_text())
+    v.col("fmt", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S4 }) { mut v =>
+        v.label_styled("Format", q)
+        v.label_styled("MP4 (H.264)", tx)
+    }
+}
+
+/// Range In - Out, mono, at the clip fps; dashes before a trim exists.
+fn range_row(s: AppState, mut v: ui.View<Msg>) {
+    let q = text_style(mut v, T11, ui.FACE_MEDIUM, c_quiet())
+    let mono = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_text())
+    let (n, d) = clip_fps(s.clone())
+    let text = match s.trim.trim.clone() {
+        .Some(t) => "${fmt_tc(t.start(), n, d)} - ${fmt_tc(t.end(), n, d)}"
+        .None => "-"
+    }
+    v.col("range", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S4 }) { mut v =>
+        v.label_styled("Range", q)
+        v.label_styled(text, mono)
+    }
+}
+
+fn rule(mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { bg: .Some(c_border()) })
+    v.rect("ex_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: st })
+}
+
+fn export_body(s: AppState, mut v: ui.View<Msg>) {
+    let (name, dir) = match s.open.clip.clone() {
+        .Some(c) => (file_base(out_candidate(c.path.clone(), 1)), short_path(dir_of(c.path.clone()), 28))
+        .None => ("-", "-")
+    }
+    v.col("export_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, pad: ui.Insets.all(S12) }) { mut v =>
+        format_row(mut v)
+        labelled_field(mut v, "fname", "File name", name)
+        labelled_field(mut v, "fdir", "Save to", dir)
+        range_row(s.clone(), mut v)
+        rule(mut v)
+        v.col("status", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S8 }) { mut v => view_export(s, mut v) }
+    }
+}
+
+/// Export panel (876,44 240x408). The file name and folder are the names the engine will use (`-trim` beside the
+/// source; a taken name becomes `-trim-2` at export time, and Done shows the real path).
+pub fn view_export_panel(s: AppState, mut v: ui.View<Msg>) {
+    panel_titled(mut v, "export_p", "Export", "", SIDE_W, ROW_H, |mut v| { export_body(s, mut v) })
+}

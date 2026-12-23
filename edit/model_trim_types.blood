@@ -13,6 +13,8 @@ pub enum TrimMsg {
     DragEnd,
     DragCancel,
     Nudge { which: Which, delta_ms: i64 },
+    MarkIn,
+    MarkOut,
     ScrubTick,
     FrameReady(u64, StripImg),
     FrameFailed(u64),

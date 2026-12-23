@@ -31,7 +31,7 @@ drive_export "$F/can/huge.mp4" 2000 800000 900000 "$ERR"   # In off a keyframe: 
 for i in $(seq 1 100); do ls "$F"/can/*.part >/dev/null 2>&1 && break; sleep 0.05; done; sleep 0.5
 echo "mid-run: files=[$(left "$F/can")] children of app=[$(pgrep -P "$WIN_PID" | tr '\n' ' ')]"; win_shot "$SH/t46-cancel-run.png"
 [ -n "$(ls "$F"/can/*.part 2>/dev/null)" ]; ok $? "a .part exists while running"
-win_click "$CANCEL_X" "$EXPORT_Y"; sleep 1.5; win_shot "$SH/t46-cancel-after.png"
+win_click "$CANCEL_X" "$CANCEL_Y"; sleep 1.5; win_shot "$SH/t46-cancel-after.png"
 echo "after cancel: files=[$(left "$F/can")] children of app=[$(pgrep -P "$WIN_PID" | tr '\n' ' ')] export_ms lines=$(grep -c '^export_ms=' "$ERR")"
 [ -z "$(left "$F/can")" ] && [ -z "$(pgrep -P "$WIN_PID")" ] && [ "$(grep -c '^export_ms=' "$ERR")" = 0 ]; ok $? "cancel: no output, no .part, child gone"
 win_close; [ "$S3" = "$(sha "$F/can/huge.mp4")" ]; ok $? "source hash unchanged (cancel)"; echo "sha256 $S3 -> $(sha "$F/can/huge.mp4")"

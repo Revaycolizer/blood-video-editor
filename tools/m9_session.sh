@@ -11,7 +11,7 @@ CD="$BVE_CACHE_DIR/blood-video-editor"; W9="$TMPDIR/w9"
 m9_selftest() {
   local h; h=$(vm_kb $$ VmHWM); [ "${h:-0}" -gt 0 ] && echo "PASS VmHWM read from /proc: $h kB" || echo "FAIL VmHWM"
   printf '3\n1\n2\n' | stats "m9" kB | grep -q 'min=1 median=2 max=3' && echo "PASS stats" || echo "FAIL stats"
-  [ "$EXPORT_X,$EXPORT_Y" = "1024,622" ] && echo "PASS export constants" || echo "FAIL export constants"
+  [ "$EXPORT_X,$EXPORT_Y" = "1054,20" ] && echo "PASS export constants" || echo "FAIL export constants"
 }
 
 m9_run() { # prints the session VmHWM (kB); empty on failure

@@ -1,0 +1,22 @@
+namespace blood_video_editor
+
+fn player_body(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: S12, right: S12, top: 5.0 } }
+    v.col("player_in", box) { mut v =>
+        view_well(s.clone(), still, mut v)
+        view_time_row(s, mut v)
+    }
+}
+
+/// The caption's right end: the picture's real aspect and the fit mode ("16:9 Fit"); nothing until a clip is known.
+fn fit_text(s: AppState) -> str {
+    match s.open.clip.clone() {
+        .Some(c) => { let r = ratio_text(c.width, c.height); if r.len() > 0 { "${r} Fit" } else { "Fit" } }
+        .None => ""
+    }
+}
+
+/// Player panel (248,44 624x408): the 16:9 preview, then the time row.
+pub fn view_player(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
+    panel_titled(mut v, "player", "Player", fit_text(s.clone()), PLAYER_W, ROW_H, |mut v| { player_body(s, still, mut v) })
+}

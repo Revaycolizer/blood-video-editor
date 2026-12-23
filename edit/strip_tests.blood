@@ -33,7 +33,7 @@ test "strip_n_clamped_4_16" {
     let c = tclip("/v/a.mp4", 1, 2, 320, 180, 3000)
     assert Strip.for_clip(c, 0).n == 4 && Strip.for_clip(c, 1).n == 4
     assert Strip.for_clip(c, 456).n == 4 && Strip.for_clip(c, 457).n == 5
-    assert Strip.for_clip(c, STRIP_W).n == 10 && STRIP_W == 1048
+    assert Strip.for_clip(c, STRIP_W).n == 10 && STRIP_W == 1040
     assert Strip.for_clip(c, 1824).n == 16 && Strip.for_clip(c, 100000).n == 16
 }
 

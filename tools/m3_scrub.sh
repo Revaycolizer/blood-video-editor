@@ -22,7 +22,7 @@ BIN="$1"; CLIP="$2"; N="${3:-5}"; IN=20
 need_bin "$BIN" && need_n "$N" && [ -f "$CLIP" ] || { echo "usage: m3_scrub.sh BIN CLIP [DRAGS]" >&2; exit 2; }
 ALL=""; ERR="$TMPDIR/m3_err.txt"
 for i in $(seq 1 "$N"); do
-  bash "$D/drive.sh" "$BIN" "$CLIP" "$ERR" 36 "$IN" 10 | head -1 | sed "s/^/drag $i: /"
+  bash "$D/drive.sh" "$BIN" "$CLIP" "$ERR" 68 "$IN" 10 | head -1 | sed "s/^/drag $i: /"
   v=$(vals "$ERR"); f=$(printf '%s' "$v" | grep -c .)
   echo "drag $i: frames fired=$f dropped=$((IN - f)) scrub_ms: $(echo $v)"
   ALL="$ALL$v"$'\n'

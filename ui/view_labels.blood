@@ -1,57 +1,59 @@
 namespace blood_video_editor
 
-/// `MM:SS.t`, the chips' clock ("00:07.4").
+/// `MM:SS.t`, the drag chip's clock ("00:07.4").
 pub fn fmt_clock(ms: u64) -> str {
     "${pad(ms / 60_000, 2)}:${pad((ms / 1000) % 60, 2)}.${(ms % 1000) / 100}"
 }
 
-/// In, Out and Length of the kept range, all through `fmt_duration`.
-pub fn trim_labels(t: Trim) -> (str, str, str) {
-    (fmt_duration(t.start()), fmt_duration(t.end()), fmt_duration(t.end() - t.start()))
+/// In, Out and Length of the kept range as HH:MM:SS:FF at the clip's frame rate `n/d`.
+pub fn trim_labels(t: Trim, n: u32, d: u32) -> (str, str, str) {
+    (fmt_tc(t.start(), n, d), fmt_tc(t.end(), n, d), fmt_tc(t.end() - t.start(), n, d))
 }
 
-fn pair(name: str, value: str, mut v: ui.View<Msg>) {
+fn cell(key: str, name: str, value: str, w: f32, left: f32, mut v: ui.View<Msg>) {
     let q = text_style(mut v, T11, ui.FACE_MEDIUM, c_quiet())
     let n = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_text())
-    v.row("lb_${name}", ui.Box { w: ui.Sizing.Hug, gap: S8, align: ui.Align.Center }) { mut v =>
+    v.col(key, ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(34.0), gap: 2.0, pad: ui.Insets { left: left } }) { mut v =>
         v.label_styled(name, q)
         v.label_styled(value, n)
     }
 }
 
-/// Footer left (section 5.3): "In  Out  Length", values 13 mono, labels 11 quiet. The Export button joins it in
-/// the export card.
-pub fn view_labels(s: AppState, mut v: ui.View<Msg>) {
-    let t = match s.trim.trim.clone() { .Some(t) => t, .None => return }
-    let (a, b, c) = trim_labels(t)
-    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(44.0), gap: S20, align: ui.Align.Center, pad: ui.Insets { left: OVER, right: OVER } }
-    v.row("footer", box) { mut v =>
-        if s.export is .Idle {
-            pair("In", a, mut v)
-            pair("Out", b, mut v)
-            pair("Length", c, mut v)
-            v.space()
-        }
-        view_export(s, mut v)
+fn sep(key: str, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { bg: .Some(c_border()) })
+    v.rect(key, ui.Box { w: ui.Sizing.fixed(1.0), h: ui.Sizing.fixed(34.0), style: st })
+}
+
+fn hint(mut v: ui.View<Msg>) {
+    let tx = text_style(mut v, T12, ui.FACE_REGULAR, c_quiet())
+    v.space()
+    v.label_styled("Drag the handles or press I and O", tx)
+}
+
+fn footer_row(s: AppState, t: Trim, mut v: ui.View<Msg>) {
+    let (n, d) = clip_fps(s.clone())
+    let (a, b, c) = trim_labels(t, n, d)
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(34.0), align: ui.Align.Center, pad: ui.Insets { left: S12, right: S12 } }
+    v.row("footer_row", box) { mut v =>
+        cell("lb_in", "IN", a, 136.0, 0.0, mut v)
+        sep("lb_s1", mut v)
+        cell("lb_out", "OUT", b, 149.0, 13.0, mut v)
+        sep("lb_s2", mut v)
+        cell("lb_len", "LENGTH", c, 140.0, 13.0, mut v)
+        if !moving_export(s.export.clone()) { hint(mut v) }
     }
 }
 
-fn chip_node(ms: u64, mut v: ui.View<Msg>) {
-    let st = v.style(ui.Style { bg: .Some(c_panel_fill()), border_w: 1.0, border: .Some(c_border()), radius: R6 })
-    let tx = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_text())
-    let box = ui.Box { w: ui.Sizing.fixed(56.0), h: ui.Sizing.fixed(22.0), align: ui.Align.Center, justify: ui.Justify.Center, style: st }
-    v.col("chip", box) { mut v => v.label_styled(fmt_clock(ms), tx) }
-}
-
-/// Value chip, 56x22 mono 11 on the panel fill, over the top of the zone at the dragged handle, only while
-/// that handle is dragged. (A label node: it sends nothing.)
-pub fn view_chip(s: AppState, mut v: ui.View<Msg>) {
-    let d = match s.trim.drag.clone() { .Some(d) => d, .None => return }
-    let t = match s.trim.trim.clone() { .Some(t) => t, .None => return }
-    let ms = match d.which { .In => t.start(), .Out => t.end(), .Head => return }
-    let left = x_of(ms, s.trim.dur) - OVER
-    v.row("chip_row", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H) }) { mut v =>
-        v.rect("chip_sp", ui.Box { w: ui.Sizing.fixed(if left < 0.0 { 0.0 } else { left }), h: ui.Sizing.fixed(22.0) })
-        chip_node(ms, mut v)
+/// Timeline footer (window y 612 to 676): a 1 px rule, then IN, OUT and LENGTH (11 px caps over 13 px mono
+/// HH:MM:SS:FF) and, right, the hint, which is true: keys I and O set In and Out at the playhead (`mark_keys`).
+/// The hint goes while the timeline is locked. Export lives in the header.
+pub fn view_labels(s: AppState, mut v: ui.View<Msg>) {
+    let rule = v.style(ui.Style { bg: .Some(c_border()) })
+    v.col("footer", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(64.0), pad: ui.Insets { bottom: 0.0 } }) { mut v =>
+        v.rect("footer_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: rule })
+        match s.trim.trim.clone() {
+            .Some(t) => v.col("footer_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { top: 7.0 } }) { mut v => footer_row(s.clone(), t.clone(), mut v) }
+            .None => {}
+        }
     }
 }

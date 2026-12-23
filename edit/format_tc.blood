@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+// HH:MM:SS:FF timecode at the clip's own frame rate (Resolve, Premiere), frame numbers, and the aspect text.
+
+/// The timecode's frame base: the rate rounded (30000/1001 counts 30). No rate known: 24.
+pub fn fps_base(n: u32, d: u32) -> u64 {
+    if n == 0 || d == 0 { return 24 }
+    let b = (n.to_u64() + d.to_u64() / 2) / d.to_u64()
+    if b == 0 { 1 } else { b }
+}
+
+/// Whole frames from the start to `ms` (the frame being shown): `Frame 180` at 7 s 12 f, 24 fps.
+pub fn frame_index(ms: u64, n: u32, d: u32) -> u64 {
+    if n == 0 || d == 0 { ms * 24 / 1000 } else { ms * n.to_u64() / (d.to_u64() * 1000) }
+}
+
+/// `HH:MM:SS:FF`, frames never reaching the base.
+pub fn fmt_tc(ms: u64, n: u32, d: u32) -> str {
+    let f = frame_index(ms, n, d)
+    let b = fps_base(n, d)
+    let s = f / b
+    "${pad(s / 3600, 2)}:${pad((s / 60) % 60, 2)}:${pad(s % 60, 2)}:${pad(f % b, 2)}"
+}
+
+/// The clip band's duration: `MM:SS:FF` while under an hour, else the whole `HH:MM:SS:FF`.
+pub fn fmt_tc_short(ms: u64, n: u32, d: u32) -> str {
+    let t = fmt_tc(ms, n, d)
+    if t[0..3] == "00:" { t[3..t.len()].clone() } else { t }
+}
+
+fn gcd(a: u64, b: u64) -> u64 {
+    let x = a
+    let y = b
+    while y != 0 {
+        let t = x % y
+        x = y
+        y = t
+    }
+    x
+}
+
+/// The picture's aspect for the Player caption: `16:9`, `4:3`, or `1.77:1` when the reduced ratio is not small.
+/// No size known: empty.
+pub fn ratio_text(w: u32, h: u32) -> str {
+    if w == 0 || h == 0 { return "" }
+    let g = gcd(w.to_u64(), h.to_u64())
+    let a = w.to_u64() / g
+    let b = h.to_u64() / g
+    if a <= 32 && b <= 32 { return "${a}:${b}" }
+    let r = w.to_u64() * 100 / h.to_u64()
+    "${r / 100}.${pad(r % 100, 2)}:1"
+}

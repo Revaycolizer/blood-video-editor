@@ -1,20 +1,37 @@
 namespace blood_video_editor
 
-/// Panel (ui-reference section 4 Elevation): fill #0f1216 a0.90, 1 px #232930 border, 1 px top highlight
-/// #ffffff a0.06, radius 14. `body` is laid out over the panel; callers pad it.
-pub fn panel_at(mut v: ui.View<Msg>, key: str, w: ui.Sizing, h: ui.Sizing, opacity: f32, body: |mut ui.View<Msg>| -> ()) {
-    let st = v.style(ui.Style {
-        bg: .Some(c_panel_fill()), border_w: 1.0, border: .Some(c_border()), radius: R14, opacity,
-    })
-    let hl = v.style(ui.Style { bg: .Some(c_highlight()) })
-    v.stack(key, ui.Box { w, h, style: st }) { mut v =>
-        v.col("hl", ui.Box { h: ui.Sizing.fixed(1.0), pad: ui.Insets { left: R14, right: R14 } }) { mut v =>
-            v.rect("hl_line", ui.Box { h: ui.Sizing.fixed(1.0), style: hl })
+/// A panel (mockup.png): opaque #15191e, radius 6, no border; a 28 px caption (12 px quiet, `right` at the far end) over
+/// a 1 px rule, then `body`, which fills the rest. The body closure only calls a named fn (closure rule).
+pub fn panel_titled(mut v: ui.View<Msg>, key: str, title: str, right: str, w: f32, h: f32, body: |mut ui.View<Msg>| -> ()) {
+    let st = v.style(ui.Style { bg: .Some(c_panel()), radius: R6, clip_children: true })
+    let cap = text_style(mut v, T12, ui.FACE_MEDIUM, c_quiet())
+    let rule = v.style(ui.Style { bg: .Some(c_border()) })
+    let head = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(CAP_H), align: ui.Align.Center, pad: ui.Insets { left: S12, right: S12 } }
+    v.col(key, ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(h), style: st }) { mut v =>
+        v.row("${key}_cap", head) { mut v =>
+            v.label_styled(title, cap)
+            v.space()
+            if right.len() > 0 { v.label_styled(right, cap) }
         }
+        v.rect("${key}_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: rule })
         body(mut v)
     }
 }
 
-pub fn panel(mut v: ui.View<Msg>, key: str, w: ui.Sizing, h: ui.Sizing, body: |mut ui.View<Msg>| -> ()) {
-    panel_at(mut v, key, w, h, 1.0, body)
+/// A read-only value field (216x28, #0f1216, 1 px #2f3640, radius 4, clipped). The kit has `text_field_in_styled`, but
+/// the model has no editable name or folder yet, so these are text, not inputs: they take no focus and send nothing.
+pub fn field_text(mut v: ui.View<Msg>, key: str, value: str) {
+    let st = v.style(ui.Style { bg: .Some(c_lane()), border_w: 1.0, border: .Some(c_field_edge()), radius: R4, clip_children: true })
+    let tx = text_style(mut v, T13, ui.FACE_REGULAR, c_text())
+    let box = ui.Box { w: ui.Sizing.fixed(FIELD_W), h: ui.Sizing.fixed(28.0), align: ui.Align.Center, pad: ui.Insets { left: S8, right: S8 }, style: st }
+    v.row(key, box) { mut v => user_label(mut v, value, tx) }
+}
+
+/// A caption over a field: the 11 px quiet label, 4 px, the field.
+pub fn labelled_field(mut v: ui.View<Msg>, key: str, label: str, value: str) {
+    let q = text_style(mut v, T11, ui.FACE_MEDIUM, c_quiet())
+    v.col(key, ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S4 }) { mut v =>
+        v.label_styled(label, q)
+        field_text(mut v, "${key}_f", value)
+    }
 }

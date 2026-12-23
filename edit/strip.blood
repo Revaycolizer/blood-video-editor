@@ -3,8 +3,8 @@ namespace blood_video_editor
 // Thumbnail strip geometry (UI section 6, D8). Pure: no process, no clock, no Fs.
 pub const TILE_W: u64 = 114
 pub const TILE_H: u32 = 64
-/// Inner trim-panel width at the default 1120 window. Fixed at open: a resize never changes the cache key.
-pub const STRIP_W: u32 = 1048
+/// The track width (ruler and clip, mockup x 68 to 1108). Fixed at open: a resize never changes the cache key.
+pub const STRIP_W: u32 = 1040
 
 /// n tiles of tile_w x tile_h, in one `tile=nx1` image.
 pub struct Strip { pub n: u32, pub tile_w: u32, pub tile_h: u32 }

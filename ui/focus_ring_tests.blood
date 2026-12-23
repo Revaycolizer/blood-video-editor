@@ -14,38 +14,40 @@ fn count_open(v: ui.View<Msg>) -> u64 {
 test "ui_focus_ring_one_per_target" {
     // no ring until Tab: no 2 px outline node of any ring size
     let none = drawn(trimmed())
-    assert tiles(none, 22.0, 88.0) == 0 && tiles(none, TRACK_W + 8.0, 74.0) == 0 && tiles(none, 128.0, 44.0) == 0
+    assert tiles(none, 18.0, 80.0) == 0 && tiles(none, TRACK_W + 8.0, 88.0) == 0 && tiles(none, 116.0, 36.0) == 0
     // offset 2 plus the 2 px stroke is 4 px each side of the control
     assert RING_W == 2.0 && RING_OFFSET == 2.0 && c_focus().a == 1.0
-    assert tiles(drawn(ringed_state(trimmed(), Ring.In)), 22.0, 88.0) == 1
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Out)), 22.0, 88.0) == 1
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Strip)), TRACK_W + 8.0, 74.0) == 1
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Action)), 128.0, 44.0) == 1  // Export 120x36
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Open)), 80.0, 44.0) == 1  // Open 72x36
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Ambient)), 158.0, 50.0) == 1  // the 150x42 switch slot
-    assert tiles(drawn(ringed_state(exporting(42), Ring.Action)), 96.0, 44.0) == 1  // Cancel 88x36
+    assert tiles(drawn(ringed_state(trimmed(), Ring.In)), 18.0, 80.0) == 1
+    assert tiles(drawn(ringed_state(trimmed(), Ring.Out)), 18.0, 80.0) == 1
+    assert tiles(drawn(ringed_state(trimmed(), Ring.Strip)), TRACK_W + 8.0, 88.0) == 1
+    assert tiles(drawn(ringed_state(trimmed(), Ring.Action)), 116.0, 36.0) == 1  // header Export 108x28
+    assert tiles(drawn(ringed_state(trimmed(), Ring.Open)), 76.0, 36.0) == 1  // Open 68x28
+    assert tiles(drawn(ringed_state(trimmed(), Ring.Ambient)), 158.0, 48.0) == 1  // the 150x40 switch slot
+    assert tiles(drawn(ringed_state(exporting(42), Ring.Action)), 224.0, 40.0) == 1  // Cancel 216x32 in the panel
+    assert tiles(drawn(ringed_state(with_export(ExportState.Failed("x", 3)), Ring.Action)), 112.0, 40.0) == 1  // Retry 104x32
     // the ring also shows on an empty window (Ambient and Open exist there)
-    assert tiles(drawn(ringed_state(AppState.new(), Ring.Open)), 80.0, 44.0) == 1
+    assert tiles(drawn(ringed_state(AppState.new(), Ring.Open)), 76.0, 36.0) == 1
 }
 
 test "ui_focus_keys_follow_the_ring" {
-    // Tab and Shift+Tab are always bound (2), on top of 18 trim keys and F
-    assert drawn(trimmed()).decl.keys.len() == 21
+    // Tab and Shift+Tab are always bound (2), on top of 18 trim keys, I, O and F
+    assert drawn(trimmed()).decl.keys.len() == 23
     // a handle or the strip ring adds Left/Right, Shift, Home/End on the root: 6
-    assert drawn(ringed_state(trimmed(), Ring.In)).decl.keys.len() == 27
-    assert drawn(ringed_state(trimmed(), Ring.Strip)).decl.keys.len() == 27
+    assert drawn(ringed_state(trimmed(), Ring.In)).decl.keys.len() == 29
+    assert drawn(ringed_state(trimmed(), Ring.Strip)).decl.keys.len() == 29
     // a button ring adds Enter and Space
-    assert drawn(ringed_state(trimmed(), Ring.Open)).decl.keys.len() == 23
-    assert drawn(ringed_state(trimmed(), Ring.Action)).decl.keys.len() == 23
+    assert drawn(ringed_state(trimmed(), Ring.Open)).decl.keys.len() == 25
+    assert drawn(ringed_state(trimmed(), Ring.Action)).decl.keys.len() == 25
 }
 
 test "ui_export_lock_dims_handles_and_disables_open" {
-    assert zone_alpha(true) == 0.6 && zone_alpha(false) == 1.0
+    assert zone_alpha(true) == 0.55 && zone_alpha(false) == 1.0
     assert count_open(drawn(trimmed())) == 1 && count_open(drawn(exporting(10))) == 0
+    assert all_text(drawn(exporting(10))).contains("Timeline locked during export") && !all_text(drawn(exporting(10))).contains("press I and O")
     assert all_text(drawn(exporting(10))).contains("Open")  // still shown, as a disabled well
 }
 
-test "ui_header_band_under_the_header" {
-    // full width (1120), 48 high, #0f1216 at 0.90, one node; the header row itself stays 48 high
-    assert tiles(drawn(AppState.new()), 1120.0, 48.0) == 1 && c_panel_fill().a == 0.90
+test "ui_header_is_40_high_and_opaque" {
+    // the header row is HEAD_H (40) high on an opaque fill: nothing of the ambient glow sits behind its text
+    assert HEAD_H == 40.0 && count_h(drawn(AppState.new()), HEAD_H) >= 1 && c_header().a == 1.0 && c_panel().a == 1.0
 }

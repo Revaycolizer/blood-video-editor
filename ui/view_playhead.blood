@@ -1,72 +1,35 @@
 namespace blood_video_editor
 
-/// A drag event on a handle or the strip as a trim message. A handle's pointer ratio is its centre at press
-/// (`rect.x + 14`) moved by `dx`, kept `GAP_PX` away from the other handle (`lo`..`hi`, ratios); the strip's is
-/// `ratio_x` over its own rect, and a press on the strip already jumps the playhead there (`HeadStart`, F8: a click
-/// has no Move). No easing anywhere: the position is the pointer (section 8).
-pub fn drag_msg(w: Which, ev: ui.DragEvent, lo: f32, hi: f32) -> Option<Msg> {
-    match ev.kind {
-        .Start => if w == Which.Head { .Some(Msg.Trim(TrimMsg.HeadStart(ev.ratio_x().to_f64()))) } else { .Some(Msg.Trim(TrimMsg.DragStart(w.clone()))) }
-        .End => .Some(Msg.Trim(TrimMsg.DragEnd))
-        .Cancel => .Some(Msg.Trim(TrimMsg.DragCancel))
-        .Move => {
-            let r = if w == Which.Head { ev.ratio_x() } else { (ev.rect.x + HIT_W / 2.0 + ev.dx - TRACK_LEFT) / TRACK_W }
-            let r = if r < lo { lo } else if r > hi { hi } else { r }
-            .Some(Msg.Trim(TrimMsg.DragMove(r.to_f64())))
-        }
-    }
-}
+const HEAD_W: f32 = 13.0
+const HEAD_HT: f32 = 10.0
+/// The line runs from the head's foot to the selection's bottom edge.
+const LINE_H: f32 = SEL_Y + SEL_H - RULER_Y - HEAD_HT
 
-fn nudge(w: Which, d: i64) -> Msg { Msg.Trim(TrimMsg.Nudge { which: w.clone(), delta_ms: d }) }
-
-/// Left/Right one frame, Shift one second, Home/End to the ends (the model clamps), on the node declared last.
-pub fn bind_keys(mut v: ui.View<Msg>, w: Which, frame_ms: u64) {
-    let f = frame_ms.to_i64()
-    v.on_key(ui.KeyIn.Left, ui.Mods {}, nudge(w.clone(), 0 - f))
-    v.on_key(ui.KeyIn.Right, ui.Mods {}, nudge(w.clone(), f))
-    v.on_key(ui.KeyIn.Left, ui.Mods { shift: true }, nudge(w.clone(), 0 - 1000))
-    v.on_key(ui.KeyIn.Right, ui.Mods { shift: true }, nudge(w.clone(), 1000))
-    v.on_key(ui.KeyIn.Home, ui.Mods {}, nudge(w.clone(), 0 - 100_000_000))
-    v.on_key(ui.KeyIn.End, ui.Mods {}, nudge(w, 100_000_000))
-}
-
-/// The strip is one drag target: press or drag anywhere on it scrubs the playhead (the hit node is the 1048 wide
-/// track, 80 high). Keys move the playhead like a handle's.
-pub fn view_scrub(s: AppState, mut v: ui.View<Msg>) {
-    let fr = s.trim.scrub.frame_ms
-    let box = ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: OVER, right: OVER } }
-    v.col("scrub", box) { mut v =>
-        v.rect("scrub_hit", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(ZONE_H) })
-        v.on_drag(|ev: ui.DragEvent| -> Option<Msg> { drag_msg(Which.Head, ev, 0.0, 1.0) })
-        bind_keys(mut v, Which.Head, fr)
-    }
-}
-
-fn cap(mut c: ui.canvas.Ctx) {
+fn head(mut c: ui.canvas.Ctx) {
     let ink = ui.Color.from_rgb(0xf4f7fbu32, 1.0)
-    c.tri_solid(ui.canvas.Pt.new(0.0, 0.0), ui.canvas.Pt.new(10.0, 0.0), ui.canvas.Pt.new(5.0, 8.0), ink, 0u32)
+    c.tri_solid(ui.canvas.Pt.new(0.0, 0.0), ui.canvas.Pt.new(HEAD_W, 0.0), ui.canvas.Pt.new(HEAD_W / 2.0, HEAD_HT), ink, 0u32)
 }
 
 fn line(mut v: ui.View<Msg>) {
     let edge = v.style(ui.Style { bg: .Some(c_sunken()) })
     let lit = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xf4f7fbu32, 1.0)) })
-    v.stack("ph_line", ui.Box { w: ui.Sizing.fixed(4.0), h: ui.Sizing.fixed(ZONE_H - 8.0) }) { mut v =>
-        v.rect("ph_edge", ui.Box { w: ui.Sizing.fixed(4.0), h: ui.Sizing.fixed(ZONE_H - 8.0), style: edge })
+    v.stack("ph_line", ui.Box { w: ui.Sizing.fixed(5.0), h: ui.Sizing.fixed(LINE_H) }) { mut v =>
+        v.rect("ph_edge", ui.Box { w: ui.Sizing.fixed(5.0), h: ui.Sizing.fixed(LINE_H), style: edge })
         v.col("ph_in", ui.Box { pad: ui.Insets { left: 1.0 } }) { mut v =>
-            v.rect("ph_lit", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(ZONE_H - 8.0), style: lit })
+            v.rect("ph_lit", ui.Box { w: ui.Sizing.fixed(3.0), h: ui.Sizing.fixed(LINE_H), style: lit })
         }
     }
 }
 
-/// Playhead: 2 px #f4f7fb line with 1 px dark edges spanning the zone, a 10x8 cap as ONE `tri_solid`. It sits at
-/// the scrub `want_ms`, so it follows the pointer exactly.
+/// Playhead (mockup): 3 px #f4f7fb line with 1 px dark edges, a 13x10 triangular head in the ruler, white and not
+/// the accent. It sits at the scrub `want_ms`, so it follows the pointer exactly.
 pub fn view_playhead(s: AppState, mut v: ui.View<Msg>) {
     if s.trim.trim.is_none() { return }
-    let cx = x_of(s.trim.scrub.want_ms, s.trim.dur)
-    v.row("playhead", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H) }) { mut v =>
-        v.rect("ph_sp", ui.Box { w: ui.Sizing.fixed(cx + OVER - 5.0), h: ui.Sizing.fixed(ZONE_H) })
-        v.col("ph_col", ui.Box { w: ui.Sizing.fixed(10.0), h: ui.Sizing.fixed(ZONE_H), align: ui.Align.Center }) { mut v =>
-            v.canvas("ph_cap", ui.Size { w: 10.0, h: 8.0 }, |mut c, _| { cap(mut c) })
+    let cx = TRACK_X + x_of(s.trim.scrub.want_ms, s.trim.dur)
+    v.row("playhead", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { top: RULER_Y } }) { mut v =>
+        v.rect("ph_sp", ui.Box { w: ui.Sizing.fixed(cx - HEAD_W / 2.0), h: ui.Sizing.fixed(1.0) })
+        v.col("ph_col", ui.Box { w: ui.Sizing.fixed(HEAD_W), h: ui.Sizing.fixed(ZONE_H - RULER_Y), align: ui.Align.Center }) { mut v =>
+            v.canvas("ph_cap", ui.Size { w: HEAD_W, h: HEAD_HT }, |mut c, _| { head(mut c) })
             line(mut v)
         }
     }

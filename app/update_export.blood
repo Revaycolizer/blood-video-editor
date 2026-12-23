@@ -4,7 +4,7 @@ namespace blood_video_editor
 pub struct ExpRun { pub job: ExportJob, pub t0: u64 }
 
 /// Parent directory of a path (".": none).
-fn dir_of(path: str) -> str {
+pub fn dir_of(path: str) -> str {
     let i = path.len()
     while i > 0 {
         if path.byte(i - 1) == 47u8 { return if i == 1 { "/" } else { path[0..i - 1].clone() } }

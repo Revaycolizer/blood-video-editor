@@ -4,7 +4,7 @@
 # Per run: launch BIN, wait `strip_ms=`, drag In and Out, click Export, wait `export_ms=`, ffprobe the output, delete it.
 # Other scripts source this file for drive_export / wait_export (main only runs when executed).
 D="$(cd "$(dirname "$0")" && pwd)"; . "$D/win_safe.sh"; . "$D/m_common.sh"
-EXPORT_X=1024; EXPORT_Y=622; CANCEL_X=1047   # window 1120x680; the Export button centre T4.5 reports (Cancel replaces it)
+EXPORT_X=1054; EXPORT_Y=20; CANCEL_X=996; CANCEL_Y=423   # window 1120x680: header Export centre; Cancel in the Export panel (d1 shell)
 BIN="${BIN:-$TMPDIR/bve}"; W="$TMPDIR/w4"
 
 # wait_for FILE REGEX SECONDS: prints the first matching line's value after `=`, empty on timeout
@@ -20,10 +20,10 @@ drive_export() {
   : > "$err"
   win_start bash -c 'exec env BVE_OPEN="$1" BVE_TIMING=1 "$0" 2>"$2"' "$BIN" "$clip" "$err" || return 1
   wait_for "$err" strip_ms 20 >/dev/null || { echo "no strip_ms" >&2; return 1; }
-  y=$((WIN_H - 132)); xi=$((36 + (in * 1048 + dur - 1) / dur)); xo=$((36 + out * 1048 / dur))
-  win_move 40 "$y"; sleep 0.3; win_move 36 "$y"; sleep 0.3
-  [ "$in" -gt 0 ] && { win_drag 36 "$y" "$xi" "$y" 10; sleep 0.8; }
-  [ "$out" -lt "$dur" ] && { win_move 1084 "$y"; sleep 0.3; win_drag 1084 "$y" "$xo" "$y" 10; sleep 1.0; }
+  y=564; xi=$((68 + (in * 1040 + dur - 1) / dur)); xo=$((68 + out * 1040 / dur))   # handle row y; the track is window x 68 to 1108
+  win_move 72 "$y"; sleep 0.3; win_move 68 "$y"; sleep 0.3
+  [ "$in" -gt 0 ] && { win_drag 68 "$y" "$xi" "$y" 10; sleep 0.8; }
+  [ "$out" -lt "$dur" ] && { win_move 1104 "$y"; sleep 0.3; win_drag 1104 "$y" $((xo - 4)) "$y" 10; sleep 1.0; }
   win_click "$EXPORT_X" "$EXPORT_Y"
 }
 
@@ -35,7 +35,7 @@ m4_selftest() {
   v=$(wait_for "$f" export_ms 1); [ "$v" = "111 mode=copy" ] && echo "PASS wait_for: $v" || echo "FAIL wait_for: '$v'"
   wait_for "$f" nothere 1 >/dev/null && echo "FAIL wait_for timeout" || echo "PASS wait_for times out"
   v=$(dur_ms "$TMPDIR/t.mp4"); [ "$v" -gt 2900 ] && [ "$v" -lt 3200 ] && echo "PASS dur_ms t.mp4=$v" || echo "FAIL dur_ms '$v'"
-  [ "$EXPORT_X" = 1024 ] && [ "$EXPORT_Y" = 622 ] && echo "PASS export point $EXPORT_X,$EXPORT_Y" || echo "FAIL export point"
+  [ "$EXPORT_X" = 1054 ] && [ "$EXPORT_Y" = 20 ] && echo "PASS export point $EXPORT_X,$EXPORT_Y" || echo "FAIL export point"
   rm -f "$f"
 }
 

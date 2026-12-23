@@ -13,29 +13,42 @@ test "ui_probing_reserves_trim_panel_with_skeleton" {
     let p = AppState.new()
     p.open = OpenState { phase: .Probing, clip: .None }
     let probing = drawn(p)
-    // the 168 px panel (stage card 112 above it) and ten skeleton tiles are there before any clip is known
+    // the timeline panel, the 600x338 preview well and ten skeleton tiles are there before any clip is known
     assert tiles(probing, 114.0, 64.0) == 10 && probing.decl.images.len() == 0
-    assert count_h(probing, 168.0) == count_h(drawn(trimmed()), 168.0) && count_h(probing, 168.0) == 1
-    assert count_h(probing, 112.0) == count_h(drawn(trimmed()), 112.0)
+    assert tiles(probing, TL_W, TL_H) == 1 && tiles(probing, TL_W, TL_H) == tiles(drawn(trimmed()), TL_W, TL_H)
+    assert tiles(probing, PREV_W, PREV_H) == 1 && tiles(probing, PREV_W, PREV_H) == tiles(drawn(trimmed()), PREV_W, PREV_H)
+    assert tiles(probing, SIDE_W, ROW_H) == 2 && all_text(probing).contains("Reading clip")
 }
 
-test "ui_header_keeps_clip_line_with_still" {
+test "ui_details_and_preview_share_the_still" {
     let id = match ui.ExternalSlot.new(1) { .Some(slot) => ui.ImageId.external(slot), .None => ui.ImageId.none() }
     let v = ui.View.empty<Msg>(1120.0, 680.0)
     view_main_still(trimmed(), mut v, ui.Theme.dark(), ui.ImageId.none(), id)
     v.finish_build()
     let t = all_text(v)
-    assert v.decl.images.len() == 1 && t.contains("320x180") && t.contains("15 fps") && t.contains("a.mp4")
+    // the preview and the thumbnail card (no strip yet: it shows the still too)
+    assert v.decl.images.len() == 2 && t.contains("320 x 180") && t.contains("15 fps") && t.contains("a.mp4")
 }
 
 fn press(w: Which, x: f32) -> Option<Msg> {
-    let r = ui.Rect { x: 42.0, y: 530.0, w: 1048.0, h: 80.0 }
+    let r = ui.Rect { x: 68.0, y: 516.0, w: 1040.0, h: 80.0 }
     drag_msg(w, ui.DragEvent { kind: ui.DragKind.Start, x, y: 560.0, start_x: x, start_y: 560.0, dx: 0.0, dy: 0.0, rect: r }, 0.0, 1.0)
 }
 
 test "ui_strip_press_sends_pointer_position" {
-    let m = match press(Which.Head, 566.0) { .Some(Msg.Trim(TrimMsg.HeadStart(r))) => r, _ => 9.0 }
+    let m = match press(Which.Head, 588.0) { .Some(Msg.Trim(TrimMsg.HeadStart(r))) => r, _ => 9.0 }
     assert m > 0.499 && m < 0.501
     let h = match press(Which.In, 60.0) { .Some(Msg.Trim(TrimMsg.DragStart(_))) => true, _ => false }
     assert h
+}
+
+test "ui_handle_drag_follows_its_edge" {
+    // the In hit node (28 wide) is centred on the In edge at 25% of the 1040 px track (window x 328): a 130 px
+    // move is 37.5%, and a move past the other handle is held GAP_PX short of it
+    let r = ui.Rect { x: 314.0, y: 528.0, w: 28.0, h: 72.0 }
+    let ev = ui.DragEvent { kind: ui.DragKind.Move, x: 458.0, y: 560.0, start_x: 328.0, start_y: 560.0, dx: 130.0, dy: 0.0, rect: r }
+    let m = match drag_msg(Which.In, ev.clone(), 0.0, 1.0) { .Some(Msg.Trim(TrimMsg.DragMove(x))) => x, _ => 9.0 }
+    assert m > 0.374 && m < 0.376
+    let c = match drag_msg(Which.In, ev, 0.0, 0.3) { .Some(Msg.Trim(TrimMsg.DragMove(x))) => x, _ => 9.0 }
+    assert c > 0.299 && c < 0.301
 }

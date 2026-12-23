@@ -1,75 +1,43 @@
 namespace blood_video_editor
 
-// Trim handles and scrim (ui-reference section 6). Geometry: the track is TRACK_W wide (the trim panel's inner
-// width at 1120) and the zone is TRACK_W + 2*OVER so a handle at either end keeps its whole 28 px hit area.
-pub const TRACK_W: f32 = 1048.0
-pub const OVER: f32 = 14.0
-pub const ZONE_W: f32 = 1076.0
-pub const ZONE_H: f32 = 80.0
-pub const HANDLE_W: f32 = 14.0
-pub const HIT_W: f32 = 28.0
-pub const GAP_PX: f32 = 24.0
-/// Window x of the track's left edge: outer pad 20, panel inset 16 (panel border included).
-pub const TRACK_LEFT: f32 = 36.0
+// Trim handles (mockup): 10x72 accent brackets with a grip, In just left of the In edge, Out just right of the Out
+// edge, each under a transparent 28x72 hit node centred on its edge, so the pointer maths is the edge's.
 
-/// Scrim over the cropped-out parts (section 6): black at alpha 0.55.
-pub fn scrim_ink() -> ui.Color { ui.Color.from_rgb(0x000000u32, 0.55) }
-
-pub fn x_of(ms: u64, dur: u64) -> f32 { ms_to_ratio(ms, dur).to_f32() * TRACK_W }
-
-fn quad(mut c: ui.canvas.Ctx, x0: f32, y0: f32, x1: f32, y1: f32, ink: ui.Color) {
-    let a = ui.canvas.Pt.new(x0, y0)
-    let b = ui.canvas.Pt.new(x1, y0)
-    let d = ui.canvas.Pt.new(x1, y1)
-    let e = ui.canvas.Pt.new(x0, y1)
-    c.tri_solid(a, b, d, ink, 0u32)
-    c.tri_solid(a, d, e, ink, 0u32)
-}
-
-fn scrim_paint(mut c: ui.canvas.Ctx, xi: f32, xo: f32) {
-    let top = 8.0 - 1.0
-    let bot = ZONE_H - top
-    quad(mut c, OVER, top, OVER + xi, bot, scrim_ink())
-    quad(mut c, OVER + xo, top, OVER + TRACK_W, bot, scrim_ink())
-    let line = c_accent()
-    quad(mut c, OVER + xi, 0.0, OVER + xo, 2.0, line)
-    quad(mut c, OVER + xi, ZONE_H - 2.0, OVER + xo, ZONE_H, line)
-}
-
-fn grips(mut v: ui.View<Msg>) {
+fn grip(mut v: ui.View<Msg>) {
     let g = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x080b0fu32, 0.6)) })
-    v.col("grips", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, justify: ui.Justify.Center, pad: ui.Insets { left: 4.0 } }) { mut v =>
-        v.row("grip_row", ui.Box { gap: 2.0 }) { mut v =>
-            v.rect("g1", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(16.0), style: g })
-            v.rect("g2", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(16.0), style: g })
-        }
+    v.col("grip", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, justify: ui.Justify.Center, pad: ui.Insets { left: 4.0 } }) { mut v =>
+        v.rect("grip_bar", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(16.0), style: g })
     }
 }
 
-/// One handle: the 14x80 accent visual (1 px #080b0f edge, radius 4, two grip lines) under a transparent 28x80 hit
-/// node that carries the drag and the keys. `cx` is the handle's x on the track.
-fn handle(s: AppState, key: str, w: Which, cx: f32, lo: f32, hi: f32, mut v: ui.View<Msg>) {
-    let vis = v.style(ui.Style { bg: .Some(c_accent()), border_w: 1.0, border: .Some(c_sunken()), radius: R4 })
+/// The bracket: a radius 4 bar, its inner half squared by a plain rect (the kit has no per-corner radius).
+fn bracket(key: str, sq_right: bool, a: f32, mut v: ui.View<Msg>) {
+    let vis = v.style(ui.Style { bg: .Some(accent_a(a)), radius: R4 })
+    let flat = v.style(ui.Style { bg: .Some(accent_a(a)) })
+    v.stack("${key}_vis", ui.Box { w: ui.Sizing.fixed(HANDLE_W), h: ui.Sizing.fixed(SEL_H), style: vis }) { mut v =>
+        v.col("${key}_sq", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: if sq_right { 5.0 } else { 0.0 } } }) { mut v =>
+            v.rect("${key}_sqr", ui.Box { w: ui.Sizing.fixed(5.0), h: ui.Sizing.Fill, style: flat })
+        }
+        grip(mut v)
+    }
+}
+
+/// One handle: `edge` and `vis_x` are zone x of the track edge and of the bracket's left side.
+fn handle(s: AppState, key: str, w: Which, edge: f32, vis_x: f32, lo: f32, hi: f32, mut v: ui.View<Msg>) {
     let fr = s.trim.scrub.frame_ms
-    v.row("${key}_row", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H) }) { mut v =>
-        v.rect("${key}_sp", ui.Box { w: ui.Sizing.fixed(cx), h: ui.Sizing.fixed(ZONE_H) })
-        v.stack(key, ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(ZONE_H) }) { mut v =>
-            v.col("${key}_pad", ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: 7.0 } }) { mut v =>
-                v.stack("${key}_vis", ui.Box { w: ui.Sizing.fixed(HANDLE_W), h: ui.Sizing.fixed(ZONE_H), style: vis }) { mut v => grips(mut v) }
+    let a = zone_alpha(moving_export(s.export.clone()))
+    let hit_x = edge - HIT_W / 2.0
+    v.row("${key}_row", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { top: SEL_Y } }) { mut v =>
+        v.rect("${key}_sp", ui.Box { w: ui.Sizing.fixed(hit_x), h: ui.Sizing.fixed(1.0) })
+        v.stack(key, ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(SEL_H) }) { mut v =>
+            v.col("${key}_pad", ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(SEL_H), pad: ui.Insets { left: vis_x - hit_x } }) { mut v =>
+                bracket(key, w == Which.In, a, mut v)
             }
-            v.rect("${key}_hit", ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(ZONE_H) })
+            v.rect("${key}_hit", ui.Box { w: ui.Sizing.fixed(HIT_W), h: ui.Sizing.fixed(SEL_H) })
             v.on_drag(|ev: ui.DragEvent| -> Option<Msg> { drag_msg(w.clone(), ev, lo, hi) })
             bind_keys(mut v, w.clone(), fr)
         }
     }
-}
-
-/// Scrim and the accent lines between the handles (below the playhead).
-pub fn view_scrim(s: AppState, mut v: ui.View<Msg>) {
-    let t = match s.trim.trim.clone() { .Some(t) => t, .None => return }
-    let xi = x_of(t.start(), s.trim.dur)
-    let xo = x_of(t.end(), s.trim.dur)
-    v.canvas("scrim", ui.Size { w: ZONE_W, h: ZONE_H }, |mut c, _| { scrim_paint(mut c, xi, xo) })
 }
 
 /// The In and Out handles: the last layers of the zone, so they win the hit test.
@@ -78,6 +46,6 @@ pub fn view_handles(s: AppState, mut v: ui.View<Msg>) {
     let xi = x_of(t.start(), s.trim.dur)
     let xo = x_of(t.end(), s.trim.dur)
     let gap = GAP_PX / TRACK_W
-    handle(s, "h_in", Which.In, xi, 0.0, xo / TRACK_W - gap, mut v)
-    handle(s, "h_out", Which.Out, xo, xi / TRACK_W + gap, 1.0, mut v)
+    handle(s.clone(), "h_in", Which.In, TRACK_X + xi, in_vis_x(xi), 0.0, xo / TRACK_W - gap, mut v)
+    handle(s, "h_out", Which.Out, TRACK_X + xo, out_vis_x(xo), xi / TRACK_W + gap, 1.0, mut v)
 }

@@ -1,0 +1,38 @@
+namespace blood_video_editor
+
+// The window shell at 1120x680 (mockup.png): header 40, 4 px gutters, Details | Player | Export 408 high, Timeline 220.
+// `drawn`, `state_with`, `all_text` come from view_tests.blood, `tiles` from view_strip_tests.blood, `trimmed` from
+// view_handles_tests.blood.
+
+test "ui_shell_geometry" {
+    let v = drawn(trimmed())
+    assert tiles(v, SIDE_W, ROW_H) == 2 && tiles(v, PLAYER_W, ROW_H) == 1 && tiles(v, TL_W, TL_H) == 1
+    assert tiles(v, PREV_W, PREV_H) == 1 && tiles(v, 216.0, 122.0) == 1
+    // the three columns and their gutters fill the width exactly: 4 + 240 + 4 + 624 + 4 + 240 + 4 = 1120
+    assert GUT * 4.0 + SIDE_W * 2.0 + PLAYER_W == 1120.0 && HEAD_H + GUT * 3.0 + ROW_H + TL_H == 680.0
+    // panels are opaque (no alpha over the ambient glow)
+    assert c_panel().a == 1.0 && c_gutter().a == 1.0 && TRACK_LEFT == GUT + 64.0
+}
+
+test "ui_shell_captions_and_details" {
+    let t = all_text(drawn(trimmed()))
+    assert t.contains("Details") && t.contains("Player") && t.contains("Export") && t.contains("Timeline")
+    assert t.contains("Duration") && t.contains("Resolution") && t.contains("Frame rate") && t.contains("Size") && t.contains("Audio")
+    assert t.contains("320 x 180") && t.contains("15 fps") && t.contains("5.0 MB") && t.contains("Yes") && t.contains("0:03")
+    assert t.contains("16:9 Fit") && t.contains("a.mp4")
+}
+
+test "ui_player_time_row" {
+    // current time bright, total quiet, both HH:MM:SS:FF at the clip fps (15), "Frame N" on the right; no buttons
+    let t = all_text(drawn(trimmed()))
+    assert t.contains("00:00:00:00") && t.contains("00:00:03:00") && t.contains("Frame 0")
+    let (s, _) = step(trimmed(), Msg.Trim(TrimMsg.HeadStart(0.5)), 0)
+    let m = all_text(drawn(s))
+    assert m.contains("00:00:01:07") && m.contains("Frame 22") && m.contains("00:00:03:00")
+}
+
+test "ui_shell_empty_state" {
+    let t = all_text(drawn(AppState.new()))
+    assert t.contains("Open a clip to begin") && t.contains("No clip") && t.contains("Open clip")
+    assert tiles(drawn(AppState.new()), PREV_W, PREV_H) == 1
+}

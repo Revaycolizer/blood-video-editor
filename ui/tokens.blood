@@ -1,22 +1,36 @@
 namespace blood_video_editor
 
-// Design tokens (ui-reference section 4). System faces only (ui.FACE_*), one accent, no font files.
+// Design tokens (ui-reference-v2 section 4). System faces only (ui.FACE_*), one accent, no font files.
 
-// Spacing 4/8/12/16/20/24, radii 4/6/10/14, type sizes 11/13/15/22.
+// Spacing 4/8/12/16/20/24, radii 3/4/6/10, type sizes 11/12/13/15.
 pub const S4: f32 = 4.0
 pub const S8: f32 = 8.0
 pub const S12: f32 = 12.0
 pub const S16: f32 = 16.0
 pub const S20: f32 = 20.0
 pub const S24: f32 = 24.0
+pub const R3: f32 = 3.0
 pub const R4: f32 = 4.0
 pub const R6: f32 = 6.0
 pub const R10: f32 = 10.0
-pub const R14: f32 = 14.0
 pub const T11: f32 = 11.0
+pub const T12: f32 = 12.0
 pub const T13: f32 = 13.0
 pub const T15: f32 = 15.0
-pub const T22: f32 = 22.0
+
+// Shell geometry at 1120x680 (mockup.png): header, 4 px gutters, three panels over the timeline.
+pub const GUT: f32 = 4.0
+pub const HEAD_H: f32 = 40.0
+pub const CAP_H: f32 = 28.0
+pub const SIDE_W: f32 = 240.0
+pub const PLAYER_W: f32 = 624.0
+pub const ROW_H: f32 = 408.0
+pub const TL_W: f32 = 1112.0
+pub const TL_H: f32 = 220.0
+pub const PREV_W: f32 = 600.0
+pub const PREV_H: f32 = 338.0
+pub const FIELD_W: f32 = 216.0
+pub const BTN_H: f32 = 32.0
 
 fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
 
@@ -33,10 +47,21 @@ pub fn c_on_accent() -> ui.Color { rgb(0x080b0fu32) }
 pub fn c_ok() -> ui.Color { rgb(0x7ccd8eu32) }
 pub fn c_danger() -> ui.Color { rgb(0xfb9890u32) }
 pub fn c_focus() -> ui.Color { rgb(0x93baedu32) }
-pub fn c_panel_fill() -> ui.Color { ui.Color.from_rgb(0x0f1216u32, 0.90) }
-pub fn c_highlight() -> ui.Color { ui.Color.from_rgb(0xffffffu32, 0.06) }
+/// The darkest grey: the 4 px gutters and the flat window ground.
+pub fn c_gutter() -> ui.Color { rgb(0x080b0fu32) }
+/// Panel fill, opaque.
+pub fn c_panel() -> ui.Color { rgb(0x15191eu32) }
+/// Header fill, opaque.
+pub fn c_header() -> ui.Color { rgb(0x0f1216u32) }
+/// Lane and empty-picture fill.
+pub fn c_lane() -> ui.Color { rgb(0x0f1216u32) }
+/// Read-only field edge (inputs).
+pub fn c_field_edge() -> ui.Color { rgb(0x2f3640u32) }
 
 /// A text style: size, face and ink. Faces are ui.FACE_* only.
 pub fn text_style(mut v: ui.View<Msg>, size: f32, face: u8, ink: ui.Color) -> ui.StyleId {
     v.style(ui.Style { font: ui.Font.sized(size, face), color: .Some(ink) })
 }
+/// Clip outline and clip label band.
+pub fn c_clip_edge() -> ui.Color { rgb(0x3a424du32) }
+pub fn c_band() -> ui.Color { rgb(0x2c343eu32) }

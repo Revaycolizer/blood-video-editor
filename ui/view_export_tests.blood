@@ -1,7 +1,7 @@
 namespace blood_video_editor
 
-// Export panel on a built tree (no window). `drawn`, `all_text` come from view_tests.blood, `tiles` from
-// view_strip_tests.blood and `trimmed` (a probed clip with its trim) from view_handles_tests.blood.
+// Export panel and header Export on a built tree (no window). `drawn`, `all_text` come from view_tests.blood, `tiles`
+// from view_strip_tests.blood and `trimmed` (a probed clip with its trim, 3 s) from view_handles_tests.blood.
 
 fn exporting(pct: u64) -> AppState {
     let s = trimmed()
@@ -30,30 +30,48 @@ fn count_msgs(v: ui.View<Msg>, kind: u64) -> u64 {
     n
 }
 
-test "ui_export_panel_draws" {
-    // idle with a trim: the 120x36 Export button, no bar
+test "ui_export_panel_ready" {
+    // idle with a trim: ONE Export button (the header's, 108x28), no bar, the plain-text fields and the range
     let idle = drawn(trimmed())
-    assert tiles(idle, 120.0, 36.0) == 1 && tiles(idle, BAR_W, BAR_H) == 0 && count_msgs(idle, 1) == 1
-    // running: 8 px track, percent, mode label and Cancel; Export hidden and its message not wired
-    let run = drawn(exporting(42))
+    let t = all_text(idle)
+    assert tiles(idle, 108.0, 28.0) == 1 && tiles(idle, BAR_W, BAR_H) == 0 && count_msgs(idle, 1) == 1
+    assert t.contains("Format") && t.contains("MP4 (H.264)") && t.contains("File name") && t.contains("a-trim.mp4")
+    assert t.contains("Save to") && t.contains("/v") && t.contains("Range") && t.contains("00:00:00:00 - 00:00:03:00")
+    assert t.contains("Ready") && t.contains("3.0 s selected")
+    // nothing out of scope: no transport, no Set In/Out, no zoom, no Format dropdown
+    assert !t.contains("Set In") && !t.contains("Set Out") && !t.contains("Zoom") && !t.contains("Pause") && !t.contains("Step")
+}
+
+test "ui_export_panel_exporting" {
+    // running: 8 px track, percent, "Rendering x s of y s", the mode, a quiet Cancel; the header says "Exporting..." and sends nothing
+    let run = drawn(exporting(50))
     let t = all_text(run)
-    assert tiles(run, BAR_W, BAR_H) == 1 && tiles(run, 120.0, 36.0) == 0
-    assert t.contains("42%") && t.contains("Cancel") && t.contains("re-encode: exact cut") && !t.contains("Export")
+    assert tiles(run, BAR_W, BAR_H) == 1 && tiles(run, 108.0, 28.0) == 1  // the track; the disabled header well
+    assert t.contains("Exporting...") && t.contains("50%") && t.contains("Cancel") && t.contains("re-encode: exact cut")
+    assert t.contains("Rendering 1.5 s of 3.0 s") && t.contains("Timeline locked during export")
     assert count_msgs(run, 1) == 0 && count_msgs(run, 2) == 1
-    // done: path, Show in folder
+}
+
+test "ui_export_panel_done_and_failed" {
     let done = drawn(with_export(ExportState.Done("/v/a-trim.mp4", "")))
-    assert all_text(done).contains("Saved to /v/a-trim.mp4") && all_text(done).contains("Show in folder")
+    assert all_text(done).contains("Saved to") && all_text(done).contains("/v/a-trim.mp4") && all_text(done).contains("Show in folder")
     assert tiles(done, BAR_W, BAR_H) == 2 && count_msgs(done, 4) == 1  // track and the full fill
     // failed: glyph, reason, Retry (starts again) and Dismiss; the bar stays at the progress reached
     let bad = drawn(with_export(ExportState.Failed("export failed: ffmpeg exit 1", 30)))
     let f = all_text(bad)
     assert f.contains("!") && f.contains("Export failed: ffmpeg exit 1") && f.contains("Retry") && f.contains("Dismiss")
-    assert tiles(bad, BAR_W, BAR_H) == 1 && count_msgs(bad, 1) == 1 && count_msgs(bad, 3) == 1
+    assert tiles(bad, BAR_W, BAR_H) == 1 && count_msgs(bad, 3) == 1
+    assert count_msgs(bad, 1) == 2  // the header Export and Retry
     // F10: the failed fill is danger ink and as wide as the progress reached; at 0 % the track border is danger
-    assert bar_fill_w(30) == 72.0 && bar_fill_w(0) == 0.0 && bar_fill_w(250) == BAR_W
+    assert bar_fill_w(50) == 108.0 && bar_fill_w(0) == 0.0 && bar_fill_w(250) == BAR_W
     assert bar_track_border(0, true) is .Some(_) && bar_track_border(30, true) is .None
     assert bar_track_border(0, false) is .None && bar_track_border(100, false) is .None
-    // no clip: Export is disabled (no message) and the reason is written
+}
+
+test "ui_export_panel_without_clip" {
+    // no clip: the header Export is a disabled well (no message), the reason is written, fields are empty
     let off = drawn(AppState.new())
-    assert count_msgs(off, 1) == 0 && all_text(off).contains("Open a clip to enable Export")
+    let t = all_text(off)
+    assert count_msgs(off, 1) == 0 && tiles(off, 108.0, 28.0) == 1 && t.contains("Open a clip to enable Export")
+    assert t.contains("MP4 (H.264)") && t.contains("Player") && t.contains("Details") && t.contains("Timeline")
 }

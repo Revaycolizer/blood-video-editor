@@ -1,10 +1,22 @@
 namespace blood_video_editor
 
-/// Stage of a probed clip: the still once one is uploaded, the clip information until then; a failed frame says so.
-fn view_stage(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
-    if !still.is_none() { view_preview(s, still, mut v) } else {
-        if s.trim.preview_failed { view_status("no preview", mut v) }
-        view_info(s, mut v)
+/// Header, then the grid on 4 px gutters: Details | Player | Export (408 high), the Timeline under them (220).
+fn view_grid(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: GUT, pad: ui.Insets.all(GUT) }
+    v.col("grid", box) { mut v =>
+        v.row("panels", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(ROW_H), gap: GUT }) { mut v =>
+            view_details(s.clone(), img, still, mut v)
+            view_player(s.clone(), still, mut v)
+            view_export_panel(s.clone(), mut v)
+        }
+        view_trim(s, img, mut v)
+    }
+}
+
+fn view_body(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
+    v.col("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+        view_header(s.clone(), mut v)
+        view_grid(s, mut v, img, still)
     }
 }
 
@@ -13,39 +25,19 @@ pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId
     view_main_still(s, mut v, th, img, ui.ImageId.none())
 }
 
-/// The window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
-/// failed, the stage chosen by phase, then the trim panel once a clip is known. Transparent: the fluid (or its
-/// static base gradient) is the window's background.
-fn view_body(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
-    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S16, pad: ui.Insets.all(S20) }
-    v.col("root", box) { mut v =>
-        view_header(s, mut v)
-        let has_clip = s.open.clip.is_some()
-        match s.open.phase.clone() {
-            .NoClip => view_empty(mut v)
-            .Probing => view_info(s, mut v)
-            .Ready => view_stage(s, still, mut v)
-            .Failed(why) => {
-                view_status(why, mut v)
-                if has_clip { view_info(s, mut v) } else { view_empty(mut v) }
-            }
-        }
-        view_trim(s, img, mut v)
-    }
-}
-
-/// The whole window: a root `zstack_box` with the fluid first and the UI above it. `img` is the uploaded strip and
-/// `still` the uploaded preview frame (none until the Draw arm has uploaded them). The root `on_input` (every
-/// Move, Wheel and Key becomes `Fluid(Input)`, so the idle gate sees them) exists only while the fluid is on.
+/// The whole window: a root `zstack_box` with the ground first (flat #080b0f, or the ambient glow while it is on, seen
+/// only in the gutters) and the UI above it. `img` is the uploaded strip and `still` the uploaded preview frame (none
+/// until the Draw arm has uploaded them). The root `on_input` (every Move, Wheel and Key becomes `Fluid(Input)`, so the
+/// idle gate sees them) exists only while the fluid is on.
 pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId, still: ui.ImageId) {
     let w = v.width()
     let h = v.height()
     v.zstack_box(ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
         fluid_bg(mut v, w, h, s.fluid.energy, default_palette())
-        header_band(mut v, w)
         view_body(s, mut v, img, still)
     }
     if s.fluid.fluid_on { v.on_input({ move ev => ui.Reply.Send(Msg.Fluid(FluidMsg.Input)) }) }
     ambient_key(mut v)
+    mark_keys(s.clone(), mut v)
     view_focus_keys(s, mut v)
 }

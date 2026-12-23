@@ -1,0 +1,44 @@
+namespace blood_video_editor
+
+// Text that has to fit a fixed 216 px column (labels never wrap or clip by themselves).
+
+fn cut_to(s: str, n: u64) -> str { s[0..s.floor_char_boundary(n)].clone() }
+
+/// Greedy word wrap to `width` bytes a line, at most `max_lines`; text left over ends the last line with `...`.
+/// A word longer than a line is cut. Empty text: no lines.
+pub fn wrap_lines(text: str, width: u64, max_lines: u64) -> Vec<str> {
+    let lines: Vec<str> = []
+    let cur = ""
+    let more = false
+    for w in text.split(" ") {
+        let word = w.clone()
+        if word.len() == 0 { continue }
+        while word.len() > width {
+            if cur.len() > 0 { lines.push(cur.clone()); cur = "" }
+            let head = cut_to(word.clone(), width)
+            lines.push(head.clone())
+            word = word[head.len()..word.len()].clone()
+        }
+        if cur.len() == 0 { cur = word } else if cur.len() + 1 + word.len() <= width { cur = "${cur} ${word}" } else {
+            lines.push(cur.clone())
+            cur = word
+        }
+    }
+    if cur.len() > 0 { lines.push(cur) }
+    if lines.len() <= max_lines { return lines }
+    let kept: Vec<str> = []
+    for i in 0..max_lines { kept.push(lines[i].clone()) }
+    let last = kept[max_lines - 1].clone()
+    let room = if width > 3 { width - 3 } else { 0 }
+    let base = if last.len() > room { cut_to(last, room) } else { last }
+    kept[max_lines - 1] = "${base.trim_end()}..."
+    kept
+}
+
+/// A path that fits `max` bytes: the tail, behind `...`.
+pub fn short_path(p: str, max: u64) -> str {
+    if p.len() <= max { return p.clone() }
+    let start = p.len() - (max - 3)
+    while start < p.len() && p.byte(start) >= 128u8 && p.byte(start) < 192u8 { start = start + 1 }
+    "...${p[start..p.len()]}"
+}

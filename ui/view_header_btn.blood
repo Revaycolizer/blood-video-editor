@@ -1,0 +1,50 @@
+namespace blood_video_editor
+
+pub const OPEN_W: f32 = 68.0
+pub const EXPORT_W: f32 = 108.0
+pub const HBTN_H: f32 = 28.0
+
+/// Open, 68x28, ghost. Locked while an export runs (F5): a flat well at half alpha that sends nothing.
+fn open_button(s: AppState, mut v: ui.View<Msg>) {
+    if moving_export(s.export.clone()) {
+        let well = v.style(ui.Style { border_w: 1.0, border: .Some(c_border()), radius: R6, opacity: 0.5 })
+        let ink = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
+        let box = ui.Box { w: ui.Sizing.fixed(OPEN_W), h: ui.Sizing.fixed(HBTN_H), align: ui.Align.Center, justify: ui.Justify.Center, style: well }
+        v.col("open_off", box) { mut v => v.label_styled("Open", ink) }
+        return
+    }
+    let ghost = v.style(ui.Style {
+        border_w: 1.0, border: .Some(c_field_edge()), radius: R6, color: .Some(c_text()),
+        hover_bg: .Some(c_raised()), pressed_bg: .Some(c_border()),
+        font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S12, S4),
+    })
+    v.button_box("open", "Open", ui.Sizing.fixed(OPEN_W), ui.Sizing.fixed(HBTN_H), ghost, Msg.Open(OpenMsg.Open))
+}
+
+fn export_filled(mut v: ui.View<Msg>) {
+    let primary = v.style(ui.Style {
+        bg: .Some(c_accent()), color: .Some(c_on_accent()), radius: R6,
+        hover_opacity: .Some(0.92), pressed_opacity: .Some(0.85),
+        font: ui.Font.aligned(T13, ui.FACE_SEMIBOLD, ui.TextAlign.Center), pad: ui.Insets.xy(S12, S4),
+    })
+    v.button_box("export", "Export", ui.Sizing.fixed(EXPORT_W), ui.Sizing.fixed(HBTN_H), primary, Msg.Export(ExportMsg.Start))
+}
+
+/// The disabled Export: faint ink on the panel fill, 1 px border, sends nothing ("Exporting..." while a job runs).
+fn export_well(label: str, mut v: ui.View<Msg>) {
+    let well = v.style(ui.Style { bg: .Some(c_panel()), border_w: 1.0, border: .Some(c_border()), radius: R6 })
+    let ink = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_faint())
+    let box = ui.Box { w: ui.Sizing.fixed(EXPORT_W), h: ui.Sizing.fixed(HBTN_H), align: ui.Align.Center, justify: ui.Justify.Center, style: well }
+    v.col("export_off", box) { mut v => v.label_styled(label, ink) }
+}
+
+/// The ONE filled button of the window (label #080b0f on #e8605b), top right. Not ready: the disabled well.
+pub fn view_export_head(s: AppState, mut v: ui.View<Msg>) {
+    if moving_export(s.export.clone()) { export_well("Exporting...", mut v); return }
+    if !export_ready(s.open.clone(), s.trim.clone()) { export_well("Export", mut v); return }
+    ringed(mut v, "export_w", ring_is(s.clone(), Ring.Action), EXPORT_W, HBTN_H, R6, |mut v| { export_filled(mut v) })
+}
+
+pub fn view_open_head(s: AppState, mut v: ui.View<Msg>) {
+    ringed(mut v, "open_w", ring_is(s.clone(), Ring.Open), OPEN_W, HBTN_H, R6, |mut v| { open_button(s, mut v) })
+}

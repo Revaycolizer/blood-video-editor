@@ -34,6 +34,14 @@ fn put(mut s: TrimState, w: Which, ms: u64) -> u64 {
     landed
 }
 
+/// Key I or O: the In or Out handle goes to the playhead (clamped like a drag); the playhead and the still stay.
+fn mark(mut s: TrimState, w: Which) {
+    let t = match s.trim.clone() { .Some(t) => t, .None => return }
+    if s.drag.is_some() { return }
+    let ms = s.scrub.want_ms
+    s.trim = .Some(if w == Which.In { t.move_in(ms, s.dur) } else { t.move_out(ms, s.dur) })
+}
+
 pub fn step_trim(move s: TrimState, move m: TrimMsg, now_ms: u64) -> (TrimState, Vec<Effect>) {
     match m {
         .Clip(c) => {
@@ -70,6 +78,8 @@ pub fn step_trim(move s: TrimState, move m: TrimMsg, now_ms: u64) -> (TrimState,
             let landed = put(mut s, which, ms)
             s.fire = s.scrub.end(landed, now_ms)
         }
+        .MarkIn => mark(mut s, Which.In)
+        .MarkOut => mark(mut s, Which.Out)
         .ScrubTick => if s.drag.is_some() { s.fire = s.scrub.tick(now_ms) }
         .FrameReady(seq, img) => if s.scrub.reply(seq) { s.frame = .Some(img); s.preview_failed = false }
         .FrameFailed(seq) => {

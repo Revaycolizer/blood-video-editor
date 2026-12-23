@@ -22,7 +22,7 @@ for f in exporting exporting2; do echo "ring in f4-$f: $(convert "$SH/f4-$f.png"
 band "$SH/f4-exporting.png" "$TMPDIR/f4_b1.png"; band "$SH/f4-exporting2.png" "$TMPDIR/f4_b2.png"
 echo "fluid region (above footer) differing pixels 1 s apart: AE=$(compare -metric AE "$TMPDIR/f4_b1.png" "$TMPDIR/f4_b2.png" null: 2>&1)"
 echo "export_ms lines so far: $(grep -c '^export_ms=' "$ERR")"
-win_click "$CANCEL_X" "$EXPORT_Y"; sleep 1; win_close
+win_click "$CANCEL_X" "$CANCEL_Y"; sleep 1; win_close
 
 echo "== done (t.mp4 re-encode, short)"
 drive_export "$F/ok/t.mp4" 500 2500 3000 "$ERR" || { win_close; exit 1; }

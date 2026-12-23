@@ -1,0 +1,29 @@
+namespace blood_video_editor
+
+// Keys I and O: In / Out go to the playhead (the scrub target). Pure; `opened`, `tr`, `span` live in model_trim_tests.
+
+fn at_head(ms: u64) -> AppState {
+    let (s, _) = step(opened(), Msg.Trim(TrimMsg.HeadStart(ms.to_f64() / 3000.0)), 0)
+    tr(s, TrimMsg.DragEnd, 1)
+}
+
+test "model_mark_in_out_at_playhead" {
+    let s = tr(at_head(1000), TrimMsg.MarkIn, 2)
+    assert span(s.clone()) == (1000, 3000) && s.trim.scrub.want_ms == 1000
+    let s = tr(at_head(2000), TrimMsg.MarkOut, 3)
+    assert span(s) == (0, 2000)
+    // a mark that would cross the other handle stops MIN_SPAN short of it, never inverts
+    let s = tr(tr(at_head(2000), TrimMsg.MarkIn, 2), TrimMsg.HeadStart(0.1), 4)
+    let s = tr(tr(s, TrimMsg.DragEnd, 5), TrimMsg.MarkOut, 6)
+    assert span(s) == (2000, 2100)
+}
+
+test "model_mark_without_clip_and_while_exporting_do_nothing" {
+    assert span(tr(AppState.new(), TrimMsg.MarkIn, 0)) == (0, 0)
+    let s = at_head(1000)
+    let live = AppState { export: ExportState.Exporting(ExportRun { pct: 10, label: "" }), ..s.clone() }
+    assert export_blocks(live.export.clone(), Msg.Trim(TrimMsg.MarkIn))
+    assert export_blocks(live.export.clone(), Msg.Trim(TrimMsg.MarkOut))
+    let (e, _) = step(live, Msg.Trim(TrimMsg.MarkIn), 9)
+    assert span(e) == (0, 3000)
+}

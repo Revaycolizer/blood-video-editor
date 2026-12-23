@@ -1,0 +1,52 @@
+namespace blood_video_editor
+
+fn tick_paint(mut c: ui.canvas.Ctx, x: f32, kind: u8) {
+    let h = tick_h(kind)
+    let ink = if kind == 2 { c_quiet() } else { c_faint() }
+    let a = ui.canvas.Pt.new(x, RULER_H - h)
+    let b = ui.canvas.Pt.new(x + 1.0, RULER_H - h)
+    let d = ui.canvas.Pt.new(x + 1.0, RULER_H)
+    let e = ui.canvas.Pt.new(x, RULER_H)
+    c.tri_solid(a, b, d, ink, 0u32)
+    c.tri_solid(a, d, e, ink, 0u32)
+}
+
+/// Ticks are rects (two triangles each) in ONE canvas; no node per tick.
+fn ticks_paint(mut c: ui.canvas.Ctx, ticks: Vec<Tick>, dur: u64) {
+    for t in ticks { tick_paint(mut c, x_of(t.ms, dur).to_u64().to_f32(), t.kind) }
+}
+
+/// A label cell per major tick: 4 px right of the tick, mm:ss 11 px mono. Labels that would run off the track go.
+fn labels(dur: u64, step: u64, mut v: ui.View<Msg>) {
+    let tx = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_quiet())
+    let cell = step.to_f32() / dur.to_f32() * TRACK_W
+    v.row("ruler_lb", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(RULER_H) }) { mut v =>
+        let i: u64 = 0
+        while i * step <= dur && x_of(i * step, dur) + 40.0 <= TRACK_W {
+            v.col("rl_${i}", ui.Box { w: ui.Sizing.fixed(cell), h: ui.Sizing.fixed(RULER_H), pad: ui.Insets { left: 4.0, top: 2.0 } }) { mut v =>
+                v.label_styled(fmt_ruler(i * step), tx)
+            }
+            i = i + 1
+        }
+    }
+}
+
+fn ruler_body(dur: u64, mut v: ui.View<Msg>) {
+    let ground = v.style(ui.Style { bg: .Some(c_lane()) })
+    let w = TRACK_W.to_u64()
+    let ticks = ruler_ticks(dur, w)
+    let step = label_step_ms(dur, w)
+    v.stack("ruler_st", ui.Box { w: ui.Sizing.fixed(TRACK_W), h: ui.Sizing.fixed(RULER_H), style: ground }) { mut v =>
+        v.canvas("ruler_ticks", ui.Size { w: TRACK_W, h: RULER_H }, |mut c, _| { ticks_paint(mut c, ticks.clone(), dur) })
+        labels(dur, step, mut v)
+    }
+}
+
+/// The ruler above the clip (24 px at the track's x): ticks every 0.5 s, 1 s and 2 s while they fit, labels mm:ss.
+pub fn view_ruler(s: AppState, mut v: ui.View<Msg>) {
+    if s.trim.trim.is_none() || s.trim.dur == 0 { return }
+    let dur = s.trim.dur
+    v.col("ruler", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: TRACK_X, top: RULER_Y } }) { mut v =>
+        ruler_body(dur, mut v)
+    }
+}

@@ -14,8 +14,8 @@ fn spot(mut c: ui.canvas.Ctx, t: ui.Time, pal: Palette, i: u64, p: (f32, f32, u6
 fn base_gradient(mut c: ui.canvas.Ctx) -> u64 {
     let w = c.bounds.w
     let h = c.bounds.h
-    let top = ui.Color.srgb(11u8, 14u8, 19u8, 1.0)
-    let bot = ui.Color.srgb(20u8, 9u8, 11u8, 1.0)
+    let top = ui.Color.srgb(8u8, 11u8, 15u8, 1.0)
+    let bot = top
     c.tri(pt(0.0, 0.0), pt(w, 0.0), pt(w, h), top, top, bot, 0u32)
     c.tri(pt(0.0, 0.0), pt(w, h), pt(0.0, h), top, bot, bot, 0u32)
     2u64

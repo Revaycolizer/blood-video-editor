@@ -1,0 +1,46 @@
+namespace blood_video_editor
+
+pub const CARD_W: f32 = 216.0
+pub const CARD_H: f32 = 122.0
+
+/// `m:ss` for the duration badge.
+fn fmt_badge(ms: u64) -> str { "${ms / 60_000}:${pad((ms / 1000) % 60, 2)}" }
+
+fn badge(ms: u64, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x080b0fu32, 0.85)), radius: R3, pad: ui.Insets.xy(S4, 1.0) })
+    let tx = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_text())
+    let at = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.End, justify: ui.Justify.End, pad: ui.Insets { right: S4, bottom: S4 } }
+    v.col("badge_at", at) { mut v =>
+        v.col("badge", ui.Box { w: ui.Sizing.Hug, h: ui.Sizing.Hug, style: st }) { mut v => v.label_styled(fmt_badge(ms), tx) }
+    }
+}
+
+/// The card's picture: the first tile of the real strip, scaled to the card's height, once the strip is uploaded;
+/// until then the still itself. Nothing (the lane colour) while neither exists.
+fn card_image(s: AppState, strip: ui.ImageId, still: ui.ImageId, mut v: ui.View<Msg>) {
+    match s.strip.clone() {
+        .Ready(img) => {
+            if !strip.is_none() {
+                let k = CARD_H / img.h.to_f32()
+                v.image("thumb_img", ui.Size { w: img.w.to_f32() * k, h: CARD_H }, strip)
+                return
+            }
+        }
+        _ => {}
+    }
+    if !still.is_none() { v.image("thumb_img", ui.Size { w: CARD_W, h: CARD_H }, still) }
+}
+
+fn card_body(s: AppState, strip: ui.ImageId, still: ui.ImageId, ms: u64, mut v: ui.View<Msg>) {
+    card_image(s, strip, still, mut v)
+    if ms > 0 { badge(ms, mut v) }
+}
+
+/// The clip thumbnail card, 216x122: 1 px border, radius 4, clipped, duration badge bottom right.
+pub fn thumb_card(s: AppState, strip: ui.ImageId, still: ui.ImageId, mut v: ui.View<Msg>) {
+    let ground = v.style(ui.Style { bg: .Some(c_lane()), border_w: 1.0, border: .Some(c_border()), radius: R4, clip_children: true })
+    let ms = match s.open.clip.clone() { .Some(c) => c.duration_ms, .None => 0 }
+    v.stack("thumb", ui.Box { w: ui.Sizing.fixed(CARD_W), h: ui.Sizing.fixed(CARD_H), style: ground }) { mut v =>
+        card_body(s, strip, still, ms, mut v)
+    }
+}

@@ -1,51 +1,20 @@
 namespace blood_video_editor
 
-pub const OPEN_W: f32 = 72.0
-
-/// A full-width 48 px band, #0f1216 at 0.90 and no border, behind the header text so no header text sits on the bare
-/// fluid (ui-reference 3 (e), checklist item 4; critique F6). It starts at the window's outer pad (y 20).
-pub fn header_band(mut v: ui.View<Msg>, w: f32) {
-    let st = v.style(ui.Style { bg: .Some(c_panel_fill()) })
-    v.col("band_at", ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.Fill, pad: ui.Insets { top: S20 } }) { mut v =>
-        v.rect("header_band", ui.Box { w: ui.Sizing.fixed(w), h: ui.Sizing.fixed(48.0), style: st })
-    }
-}
-
-/// Open, 72x36. Locked while an export runs (F5): a flat well at half alpha that sends nothing.
-fn open_button(s: AppState, mut v: ui.View<Msg>) {
-    if moving_export(s.export.clone()) {
-        let well = v.style(ui.Style { border_w: 1.0, border: .Some(c_border()), radius: R6, opacity: 0.5 })
-        let ink = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
-        let box = ui.Box { w: ui.Sizing.fixed(OPEN_W), h: ui.Sizing.fixed(36.0), align: ui.Align.Center, justify: ui.Justify.Center, style: well }
-        v.col("open_off", box) { mut v => v.label_styled("Open", ink) }
-        return
-    }
-    let ghost = v.style(ui.Style {
-        border_w: 1.0, border: .Some(c_border()), radius: R6, color: .Some(c_text()),
-        hover_bg: .Some(c_raised()), pressed_bg: .Some(c_border()),
-        font: ui.Font.aligned(T13, ui.FACE_MEDIUM, ui.TextAlign.Center), pad: ui.Insets.xy(S16, S8),
-    })
-    v.button_box("open", "Open", ui.Sizing.fixed(OPEN_W), ui.Sizing.fixed(36.0), ghost, Msg.Open(OpenMsg.Open))
-}
-
-/// Header, 48 px (ui-reference 5.1): title, clip name (quiet), the Ambient switch and a ghost Open button 36 high,
-/// each with the keyboard ring when it is the focus (Ambient and Open come last in the Tab order).
+/// Header, 40 px, opaque #0f1216 (nothing of the ambient glow behind its text): "Blood Cut" left, the clip name
+/// centred (two Fill sides around a Hug middle), then the Ambient switch, a ghost Open and the one filled Export.
 pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
-    let title = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
-    let quiet = text_style(mut v, T13, ui.FACE_MEDIUM, c_quiet())
-    let mono = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_quiet())
-    v.row("header", ui.Box { h: ui.Sizing.fixed(48.0), gap: S12, align: ui.Align.Center }) { mut v =>
-        v.label_styled("Blood Cut", title)
-        match s.open.clip.clone() {
-            .Some(c) => {
-                user_label(mut v, file_base(c.path.clone()), quiet)
-                // the stage shows the still, so the clip facts live here (critique F4)
-                v.label_styled(clip_line(c), mono)
-            }
-            .None => {}
+    let title = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_text())
+    let name = text_style(mut v, T13, ui.FACE_MEDIUM, c_text())
+    let bar = v.style(ui.Style { bg: .Some(c_header()) })
+    let side = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, pad: ui.Insets { left: S16 } }
+    let right = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, align: ui.Align.Center, justify: ui.Justify.End, pad: ui.Insets { right: S12 } }
+    v.row("header", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(HEAD_H), align: ui.Align.Center, style: bar }) { mut v =>
+        v.row("head_l", side) { mut v => v.label_styled("Blood Cut", title) }
+        if s.open.clip.clone() is .Some(c) { user_label(mut v, file_base(c.path.clone()), name) }
+        v.row("head_r", right) { mut v =>
+            ringed(mut v, "ambient_w", ring_is(s.clone(), Ring.Ambient), AMBIENT_W, HEAD_H, R6, |mut v| { view_ambient(s, mut v) })
+            view_open_head(s, mut v)
+            view_export_head(s, mut v)
         }
-        v.space()
-        ringed(mut v, "ambient_w", ring_is(s.clone(), Ring.Ambient), AMBIENT_W, 42.0, R6, |mut v| { view_ambient(s, mut v) })
-        ringed(mut v, "open_w", ring_is(s.clone(), Ring.Open), OPEN_W, 36.0, R6, |mut v| { open_button(s, mut v) })
     }
 }

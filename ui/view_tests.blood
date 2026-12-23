@@ -34,7 +34,7 @@ fn is_open_msg(m: Msg) -> bool {
 test "ui_empty_state_draws" {
     let v = drawn(AppState.new())
     let t = all_text(v)
-    assert t.contains("Open a clip to begin") && t.contains("MP4, MOV, MKV, WebM")
+    assert t.contains("Open a clip to begin") && !t.contains("MP4, MOV")
     assert t.contains("Blood Cut") && t.contains("No clip") && t.contains("Export")
     // the same draw runs through the real engine on a headless window
     let sh = ui.FakeShell {}
@@ -46,7 +46,7 @@ test "ui_empty_state_draws" {
 test "ui_open_button_present" {
     let v = drawn(AppState.new())
     assert all_text(v).contains("Open clip")
-    // msgs: the Ambient switch, the two Open buttons, key F, Tab and Shift+Tab
+    // msgs: the Ambient switch, the header Open, the empty state's Open, key F, Tab and Shift+Tab (Export is disabled)
     assert v.msgs.len() == 6 && is_open_msg(v.msgs[1]) && is_open_msg(v.msgs[2])
     let r = drawn(state_with(clip_at("/v/a.mp4")))
     assert r.msgs.len() == 5 && is_open_msg(r.msgs[1])
@@ -55,8 +55,8 @@ test "ui_open_button_present" {
 test "ui_info_formats_clip" {
     let c = clip_at("/v/a\nb\u{1b}[31m.mp4")
     let t = all_text(drawn(state_with(c.clone())))
-    assert t.contains(fmt_duration(c.duration_ms)) && t.contains(fmt_size(c.size))
-    assert t.contains("ab[31m.mp4") && t.contains("320x180")
+    assert t.contains(fmt_tc(c.duration_ms, 15, 1)) && t.contains(fmt_size(c.size))
+    assert t.contains("ab[31m.mp4") && t.contains("320 x 180") && t.contains("15 fps") && t.contains("Yes")
     let v = drawn(state_with(c))
     let n = v.decl.bytes.len()
     for i in 0..n { assert v.decl.bytes[i] >= 32 && v.decl.bytes[i] != 127 }

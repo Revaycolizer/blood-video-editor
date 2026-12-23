@@ -1,0 +1,21 @@
+namespace blood_video_editor
+
+fn clip_fps(s: AppState) -> (u32, u32) {
+    match s.open.clip.clone() { .Some(c) => (c.fps_num, c.fps_den), .None => (0, 0) }
+}
+
+/// Current time bright, total quiet, both HH:MM:SS:FF at the clip's frame rate, left; `Frame N` right. No buttons.
+/// The playhead's time is the scrub target (`want_ms`), so it follows the pointer exactly.
+pub fn view_time_row(s: AppState, mut v: ui.View<Msg>) {
+    let (n, d) = clip_fps(s.clone())
+    let now = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_text())
+    let total = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_quiet())
+    let frame = text_style(mut v, T13, ui.FACE_REGULAR, c_quiet())
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S8, align: ui.Align.Center, pad: ui.Insets { left: S8 } }
+    v.row("time_row", box) { mut v =>
+        v.label_styled(fmt_tc(s.trim.scrub.want_ms, n, d), now)
+        v.label_styled("/ ${fmt_tc(s.trim.dur, n, d)}", total)
+        v.space()
+        v.label_styled("Frame ${frame_index(s.trim.scrub.want_ms, n, d)}", frame)
+    }
+}
