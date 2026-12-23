@@ -5,13 +5,13 @@ namespace blood_video_editor
 /// strip image queue (`Images`).
 pub struct Loop {
     pub table: Table, pub dialog: Option<Pending>, pub tick_armed: bool, pub im: Images,
-    pub job: Option<StripJob>, pub base: str, pub strip_t0: u64, pub still: Stills, pub exp: Option<ExpRun>,
+    pub job: Option<StripJob>, pub base: str, pub strip_t0: u64, pub t_win: u64, pub still: Stills, pub exp: Option<ExpRun>,
 }
 pub struct App { pub st: AppState, pub lp: Loop }
 
 pub fn App.new() -> App {
     App { st: AppState.new(), lp: Loop {
-        table: Table.new(), dialog: .None, tick_armed: false, im: Images.new(), job: .None, base: "", strip_t0: 0, still: Stills.new(), exp: .None,
+        table: Table.new(), dialog: .None, tick_armed: false, im: Images.new(), job: .None, base: "", strip_t0: 0, t_win: 0, still: Stills.new(), exp: .None,
     } }
 }
 
@@ -19,14 +19,15 @@ pub fn App.new() -> App {
 pub fn App.close(move a: App) needs { Proc, Store, std.sys.Process } {
     export_exit(mut a)
     let App { st: _, lp } = move a
-    let Loop { table, dialog: _, tick_armed: _, im: _, job: _, base: _, strip_t0: _, still: _, exp: _ } = move lp
+    let Loop { table, dialog: _, tick_armed: _, im: _, job: _, base: _, strip_t0: _, t_win: _, still: _, exp: _ } = move lp
     Table.close(move table)
 }
 
-/// Next Tick: FRAME_MS while something moves; DIALOG_POLL_MS while only a dialog waits; none when idle.
+/// Next Tick: FRAME_MS while something moves (EXPORT_TICK_MS for an export's first 300 ms); DIALOG_POLL_MS while only a dialog waits; none when idle.
 fn arm(mut a: App, mut cmds: ui.Cmds<Msg>, now_ms: u64) {
     if a.lp.tick_armed { return }
-    let wait = if moving(a.st, now_ms) { FRAME_MS } else if a.lp.dialog.is_some() { DIALOG_POLL_MS } else { 0 }
+    let age: Option<u64> = match a.lp.exp.clone() { .Some(r) => .Some(if now_ms > r.t0 { now_ms - r.t0 } else { 0 }), .None => .None }
+    let wait = tick_wait_ms(moving(a.st, now_ms), a.lp.dialog.is_some(), age)
     if wait == 0 { return }
     cmds.after(std.time.millis(wait.to_i64()), Msg.Tick)
     a.lp.tick_armed = true

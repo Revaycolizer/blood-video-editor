@@ -33,11 +33,12 @@ single window. It was already over budget at C1 (2.03 MB, +32 %).
   cannot run before the window is up (cause below). Bare strip ffmpeg is 50 ms, so the real miss cost is hidden
   under window start-up. The honest strip evidence is the exec count: 1 strip ffmpeg on a miss, 0 on a hit
   (`tools/m2_strip.sh` counts only argv with the `tile=` filter; the frame-0 still ffmpeg is not a strip exec).
-- M5 copy: 1133 ms for a 1000 ms span. The copy path cannot cut inside a group of pictures, so
-  the end lands 133 ms late (two frames at 15 fps).
-  Re-encode is exact. The spec's +-0.1 s rule covers the re-encode output only; I did not check whether the UI says so.
-- M7b: the `.Draw` arm is timed with whole-millisecond `Clock` reads, so 0 means under 1 ms. The submit runs in
-  `after_draw`, outside the timed arm. Cross-check from M6 on: 3.8 % of one core at 30 frames per second is
+- M5 copy: 1133 ms for a 1000 ms span. Not a group-of-pictures effect (r1a): ffmpeg ends a stream copy by packet
+  decode time (dts), which lags display time by the 2-frame B-reorder delay of this stream (`has_b_frames=2`; 2 frames
+  at 15 fps = 133 ms). `-t 0.8666` gives 1.000000 s, `-t 0.8667` gives 1.066667 s.
+  Re-encode is exact. The spec's +-0.1 s rule covers the re-encode output only; the UI says so (ad04817).
+- M7b: the numbers above were taken with whole-millisecond `Clock` reads (0 means under 1 ms); the app now reports
+  `frame_us` (microseconds, the whole Draw arm including `after_draw`), so re-measure before quoting a new figure. Cross-check from M6 on: 3.8 % of one core at 30 frames per second is
   about 1.3 ms of CPU per frame for everything (tick, update, draw, submit), well under 16 ms.
 
 ## Why a strip cache HIT took ~219 ms (cause found, no app change)

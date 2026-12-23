@@ -49,8 +49,11 @@ fn measured(mut t: Table, j: ExportJob) -> ExportPlan needs { Proc } {
 }
 
 /// One Tick: read progress for at most POLL_MS. On exit, publish (or not) and report.
-pub fn export_poll(mut t: Table, mut j: ExportJob) -> ExportPoll needs { Proc, Store } {
-    let c = Proc.poll(mut t, j.k, POLL_MS)
+pub fn export_poll(mut t: Table, mut j: ExportJob) -> ExportPoll needs { Proc, Store } { export_poll_in(mut t, mut j, POLL_MS) }
+
+/// Same with the read bounded by `wait_ms` (the loop shortens it while it ticks fast, app/timing_rules.blood).
+pub fn export_poll_in(mut t: Table, mut j: ExportJob, wait_ms: u64) -> ExportPoll needs { Proc, Store } {
+    let c = Proc.poll(mut t, j.k, wait_ms)
     note(mut j, c.text.clone())
     if !c.done { return .Running(j.pct) }
     let code = match Proc.try_wait(mut t, j.k) { .Some(n) => n, .None => -1 }

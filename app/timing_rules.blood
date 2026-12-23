@@ -1,0 +1,33 @@
+namespace blood_video_editor
+
+// Pure timing rules of the loop (tests: timing_tests.blood).
+
+/// While an export runs the loop ticks and reads every EXPORT_TICK_MS for its first EXPORT_FAST_MS (the exit is seen
+/// at once, not up to a frame late), then backs off to the normal cadence: progress only changes every 250 ms.
+pub const EXPORT_TICK_MS: u64 = 4
+pub const EXPORT_FAST_MS: u64 = 300
+
+/// Milliseconds since the strip could first show: its own start or the first frame of the window, whichever is later
+/// (BVE_OPEN starts the job before the window exists, so its raw start would time the window start-up).
+pub fn since_ready(now_ms: u64, strip_t0: u64, t_win: u64) -> u64 {
+    let t0 = if t_win > strip_t0 { t_win } else { strip_t0 }
+    if now_ms > t0 { now_ms - t0 } else { 0 }
+}
+
+/// Nanoseconds to whole microseconds (the Clock is nanoseconds; whole ms read 0 for a frame).
+pub fn ns_to_us(ns: u64) -> u64 { ns / 1_000 }
+
+/// Microseconds between two Clock readings in ns, never negative.
+pub fn us_between(t0_ns: u64, now_ns: u64) -> u64 { if now_ns > t0_ns { ns_to_us(now_ns - t0_ns) } else { 0 } }
+
+/// Next Tick delay: only while `moving` (or a dialog waits) is there a timer, so the idle gate is untouched;
+/// a running export's age (ms) picks the fast cadence for its first EXPORT_FAST_MS.
+pub fn tick_wait_ms(moving: bool, dialog: bool, export_age: Option<u64>) -> u64 {
+    if moving {
+        if export_age is .Some(age) { if age < EXPORT_FAST_MS { return EXPORT_TICK_MS } }
+        FRAME_MS
+    } else if dialog { DIALOG_POLL_MS } else { 0 }
+}
+
+/// How long the export child's pipe is read in one Tick (ms): short while the tick is fast, POLL_MS after.
+pub fn export_read_ms(age_ms: u64) -> u64 { if age_ms < EXPORT_FAST_MS { EXPORT_TICK_MS } else { POLL_MS } }

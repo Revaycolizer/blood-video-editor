@@ -12,7 +12,7 @@ pub fn fluid_effect(e: Effect, mut cmds: ui.Cmds<Msg>) {
 }
 
 /// A Tick while the fluid is on is its frame: report the gap since the last frame (BVE_TIMING=1 only) and step it.
-/// The gap is the Tick cadence (M7a); the cost of drawing is `frame_ms`, measured in the Draw arm (loop.blood).
+/// The gap is the Tick cadence (M7a); the cost of drawing is `frame_us`, measured in the Draw arm (loop.blood).
 pub fn fluid_tick(a: App, now_ms: u64, mut todo: Vec<Msg>) needs { std.sys.Env, std.sys.Stdio } {
     if !a.st.fluid.fluid_on { return }
     let last = a.st.fluid.last_frame_ms
@@ -20,9 +20,10 @@ pub fn fluid_tick(a: App, now_ms: u64, mut todo: Vec<Msg>) needs { std.sys.Env, 
     todo.push(Msg.Fluid(FluidMsg.Frame))
 }
 
-/// Draw-arm timing: `frame_ms=<n>` for a frame drawn while the fluid is animating (energy above 0), never when off.
-pub fn fluid_frame_ms(a: App, t0_ns: u64) needs { std.sys.Clock, std.sys.Env, std.sys.Stdio } {
+/// Draw-arm timing: `frame_us=<n>` microseconds of the whole arm (flush, scene, `after_draw`; the GPU is async and not
+/// seen) for a frame drawn while the fluid is animating (energy above 0), never when off.
+pub fn fluid_frame_us(a: App, t0_ns: u64) needs { std.sys.Clock, std.sys.Env, std.sys.Stdio } {
     if a.st.fluid.fluid_on && a.st.fluid.energy > 0.0 {
-        emit("frame_ms", (std.sys.Clock.now() - t0_ns) / 1_000_000)
+        emit("frame_us", us_between(t0_ns, std.sys.Clock.now()))
     }
 }

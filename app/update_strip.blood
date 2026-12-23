@@ -21,12 +21,13 @@ pub fn poll_strip(mut a: App, mut more: Vec<Msg>) needs { Proc, Store, std.sys.C
     match slot {
         .None => {}
         .Some(j) => {
+            if a.lp.t_win == 0 { a.lp.t_win = std.sys.Clock.now() / 1_000_000 }   // first Tick: the window exists
             let p = strip_poll(mut a.lp.table, mut j)
             match p {
                 .Waiting => { a.lp.job = .Some(j) }
                 .Ready(img, cached) => {
                     Images.queue(mut a.lp.im, img.clone())
-                    emit("strip_ms", std.sys.Clock.now() / 1_000_000 - a.lp.strip_t0)
+                    emit("strip_ms", since_ready(std.sys.Clock.now() / 1_000_000, a.lp.strip_t0, a.lp.t_win))
                     more.push(Msg.Strip(StripMsg.Ready(img, cached)))
                 }
                 .Failed(e) => more.push(Msg.Strip(StripMsg.Failed(e)))

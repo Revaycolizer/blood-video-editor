@@ -1,8 +1,9 @@
 #!/bin/bash
 # Window-safety harness. Source it (`. tools/win_safe.sh`) from any script that opens a window; `bash tools/win_safe.sh selftest`
-# runs it alone. Everything works on the window this file started (own PID, own window id); coordinates are
+# runs it alone (the covered-window check: `bash tools/win_top_test.sh`). Everything works on the window this file started (own PID, own window id); coordinates are
 # window-relative and refused (return 2, no xdotool call) outside 0..W, 0..H. No full-screen capture, no wmctrl listing.
 WIN_DISPLAY="${WIN_DISPLAY:-:1}"
+. "$(dirname "${BASH_SOURCE[0]}")/win_top.sh"
 WIN_PID=""; WIN_ID=""; WIN_X=0; WIN_Y=0; WIN_W=0; WIN_H=0
 
 win_start() {
@@ -40,12 +41,14 @@ _win_in() { # every x y pair must be inside the own window
 
 win_move() { _win_in "$1" "$2" || return 2; DISPLAY="$WIN_DISPLAY" xdotool mousemove $((WIN_X + $1)) $((WIN_Y + $2)); }
 win_click() {
+  _win_top || return 2
   win_move "$1" "$2" || return 2
   local w; w=$(DISPLAY="$WIN_DISPLAY" xdotool getmouselocation --shell | sed -n 's/^WINDOW=//p')
   [ "$w" = "$WIN_ID" ] || { echo "win_click: pointer not over own window (covered?), no click" >&2; return 3; }
   DISPLAY="$WIN_DISPLAY" xdotool click 1
 }
 win_drag() { # x0 y0 x1 y1 steps
+  _win_top || return 2
   _win_in "$1" "$2" "$3" "$4" || return 2
   local n=${5:-5} i
   win_move "$1" "$2"; DISPLAY="$WIN_DISPLAY" xdotool mousedown 1
@@ -54,7 +57,7 @@ win_drag() { # x0 y0 x1 y1 steps
 }
 win_key() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" xdotool key --window "$WIN_ID" "$1"; }
 win_resize() { [ -n "$WIN_ID" ] && [ "$1" -ge 100 ] && [ "$2" -ge 100 ] && DISPLAY="$WIN_DISPLAY" xdotool windowsize "$WIN_ID" "$1" "$2" && sleep 2 && win_geom; }  # own window only
-win_shot() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" import -window "$WIN_ID" "$1"; }
+win_shot() { _win_top || return 2; DISPLAY="$WIN_DISPLAY" import -window "$WIN_ID" "$1"; }
 win_name_of_pid() { local id; id=$(DISPLAY="$WIN_DISPLAY" xdotool search --pid "$1" 2>/dev/null | head -1); [ -n "$id" ] && DISPLAY="$WIN_DISPLAY" xdotool getwindowname "$id"; }
 win_wm_close() { [ -n "$WIN_ID" ] && DISPLAY="$WIN_DISPLAY" wmctrl -ic "$WIN_ID"; }
 

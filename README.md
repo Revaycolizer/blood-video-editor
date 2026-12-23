@@ -43,7 +43,7 @@ The layout is fixed at 1120 x 680 (a bigger window shows margin).
 |---|---|
 | `BVE_OPEN=<path>` | Answers the open dialog with this path (no zenity); used by the scripts. |
 | `BVE_CACHE_DIR=<dir>` | Strip cache base (default `$XDG_CACHE_HOME`, else `$HOME/.cache`, plus `/blood-video-editor`). |
-| `BVE_TIMING=1` | Prints `strip_ms=`, `scrub_ms=`, `export_ms=`, `first_frame_ms=`, `tick_ms=`, `frame_ms=` lines. |
+| `BVE_TIMING=1` | Prints `strip_ms=`, `scrub_ms=`, `export_ms=`, `first_frame_ms=`, `tick_ms=`, `frame_us=` lines (microseconds). |
 | `BVE_EXIT_AFTER_FIRST_FRAME=1` | Leaves after the first drawn frame. |
 
 ## Tests

@@ -23,15 +23,23 @@ Everything below is out of scope for this build and not done. Environment scope 
   `Dialog.Zenity`), `xdg-open` becomes `open` or `explorer`, and cache paths follow each platform.
 - Shaders: the fluid is a set of layered blobs because user shaders are unavailable on Linux in Blood 0.0.19.
   A real fluid needs a shader path; recheck on each platform and release.
-- The window layout is fixed at 1120 x 680 (the toolkit has a minimum size only); a resizable layout needs
-  a toolkit that offers a maximum or resize events that keep the pointer hit-test correct.
+- The window layout is fixed at 1120 x 680. Checked in the `ui` 0.0.19 signatures: `ui.app.WindowKind.Standard.min`
+  and `ui.Window.set_min_size` set a minimum only; there is no maximum, no resizable flag and no fixed-size window,
+  so the size cannot be locked. A minimum of 1120 x 680 was measured earlier to leave the strip and handles deaf to
+  the pointer on X11, so it is not used. Known limit: a window dragged smaller than 1120 x 680 clips the right end of
+  the header and the export footer (nothing scrolls); a bigger one shows margin. A resizable layout needs a toolkit
+  that offers a maximum, or resize events that keep the pointer hit-test correct, and widths derived from the view.
 
 ## Features not built
 
 - Play button (audio and video playback), cuts and splits inside the clip, undo and redo, multi-track,
   audio editing, other containers than mp4 in and out.
-- Reduced motion (a setting that disables the fluid and animation) and the strip stagger, listed as
-  known gaps by the critique.
+- Reduced motion is NOT honoured (none of the Ambient wander at 30 fps, the export bar spring, the strip fade-in).
+  The `ui` 0.0.19 signatures have `ui.MotionPref { Full, Reduced, Instant }` (`WindowSpec.motion`,
+  `Session.set_motion`) but that is a value the app sets, and the host capability `ui.CAP_REDUCE_MOTION` is in the
+  reserved mask (`ui.CAP_RESERVED_MASK` = 0x38000, bit 16), so the toolkit does not report the OS setting yet.
+  Reading it would be dead code. When the capability turns active: read it once at start, draw one frozen Ambient
+  frame, fade by opacity only, and make `moving` false once the fade ends. The strip stagger is also not built.
 
 ## Performance and housekeeping
 
@@ -39,7 +47,8 @@ Everything below is out of scope for this build and not done. Environment scope 
   age or size bound and a sweep at start.
 - `ui.app.run` does not expose a Window; the app keeps a copy of the run loop (`app/loop.blood`) to reach the
   window for image uploads. Expose a Window handle upstream and delete the copy.
-- A strip cache hit reports `strip_ms` as the time to the first drawn frame (see `docs/measurements.md`);
-  start that clock at the first frame, or report the hit as ready at once.
-- Export spends two sequential child processes (keyframe ffprobe, then ffmpeg) and detects exit on a tick
-  (FRAME_MS); a faster poll while exporting would remove about 25 ms of the measured export time.
+- `strip_ms` counts from the first drawn frame (or the first Tick, whichever the loop sees first) or the strip's
+  own start, the later one. With BVE_OPEN the strip job starts before the window, so a cache miss reports only the
+  part of the ffmpeg run left after the window is up; the exec count (1 miss, 0 hit) is the cold-cache evidence.
+- An export ticks and reads every 4 ms for its first 300 ms and then at the normal cadence; the keyframe ffprobe
+  still runs synchronously in the click handler (two sequential child processes).

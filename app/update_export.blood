@@ -44,13 +44,13 @@ pub fn export_note(mut a: App, m: ExportMsg, now_ms: u64, mut more: Vec<Msg>) ne
     }
 }
 
-/// One poll of the export child per Tick (no busy loop: `export_poll` waits at most POLL_MS). The answer is a message.
+/// One poll of the export child per Tick (no busy loop: the read waits EXPORT_TICK_MS for the first 300 ms, then POLL_MS). The answer is a message.
 pub fn poll_export(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store, std.sys.Env, std.sys.Stdio } {
     let slot = std.mem.replace(mut a.lp.exp, .None)
     match slot {
         .None => {}
         .Some(r) => {
-            match export_poll(mut a.lp.table, mut r.job) {
+            match export_poll_in(mut a.lp.table, mut r.job, export_read_ms(if now_ms > r.t0 { now_ms - r.t0 } else { 0 })) {
                 .Running(p) => {
                     more.push(Msg.Export(ExportMsg.Progress(p)))
                     a.lp.exp = .Some(r)
