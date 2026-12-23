@@ -1,27 +1,8 @@
 namespace blood_video_editor
 
-/// Every app message is input for the idle gate, except the frame clock and the gate's own messages.
-fn input_for(m: Msg) -> Option<FluidMsg> {
-    match m {
-        .Tick => .None
-        .Fluid(FluidMsg.IdleCheck) => .None
-        .Fluid(FluidMsg.Frame) => .None
-        .Fluid(x) => .Some(x)
-        _ => .Some(FluidMsg.Input)
-    }
-}
-
-/// One transition: the feature step, then the idle gate sees the message and the new busy flag.
+/// One transition: the export lock drops what it must, then the feature step.
 /// `now_ms` is passed in by the loop (from Clock); edit/ never reads a clock or starts a process.
 pub fn step(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effect>) {
     if export_blocks(state.export.clone(), msg.clone()) { return (state, []) }
-    let (mid, fx) = step_feature(state, msg.clone(), now_ms)
-    match input_for(msg) {
-        .None => (mid, fx)
-        .Some(fm) => {
-            let (f, ffx) = step_fluid(mid.fluid.clone(), fm, busy(mid), now_ms)
-            for e in ffx { fx.push(e.clone()) }
-            (AppState { open: mid.open, strip: mid.strip, trim: mid.trim, export: mid.export, fluid: f, focus: mid.focus }, fx)
-        }
-    }
+    step_feature(state, msg, now_ms)
 }

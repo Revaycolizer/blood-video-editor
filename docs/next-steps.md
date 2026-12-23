@@ -21,8 +21,8 @@ Everything below is out of scope for this build and not done. Environment scope 
 
 - macOS and Windows: native open and save dialogs replace zenity (a new `Dialog` layer next to
   `Dialog.Zenity`), `xdg-open` becomes `open` or `explorer`, and cache paths follow each platform.
-- Shaders: the fluid is a set of layered blobs because user shaders are unavailable on Linux in Blood 0.0.19.
-  A real fluid needs a shader path; recheck on each platform and release.
+- A decorative animated background effect was removed on purpose (owner decision D8): a professional editor has
+  none. The window ground is flat, and nothing animates while idle.
 - The window layout is fixed at 1120 x 680. Checked in the `ui` 0.0.19 signatures: `ui.app.WindowKind.Standard.min`
   and `ui.Window.set_min_size` set a minimum only; there is no maximum, no resizable flag and no fixed-size window,
   so the size cannot be locked. A minimum of 1120 x 680 was measured earlier to leave the strip and handles deaf to
@@ -34,12 +34,12 @@ Everything below is out of scope for this build and not done. Environment scope 
 
 - Play button (audio and video playback), cuts and splits inside the clip, undo and redo, multi-track,
   audio editing, other containers than mp4 in and out.
-- Reduced motion is NOT honoured (none of the Ambient wander at 30 fps, the export bar spring, the strip fade-in).
+- Reduced motion is NOT honoured (the export bar spring, the strip fade-in).
   The `ui` 0.0.19 signatures have `ui.MotionPref { Full, Reduced, Instant }` (`WindowSpec.motion`,
   `Session.set_motion`) but that is a value the app sets, and the host capability `ui.CAP_REDUCE_MOTION` is in the
   reserved mask (`ui.CAP_RESERVED_MASK` = 0x38000, bit 16), so the toolkit does not report the OS setting yet.
-  Reading it would be dead code. When the capability turns active: read it once at start, draw one frozen Ambient
-  frame, fade by opacity only, and make `moving` false once the fade ends. The strip stagger is also not built.
+  Reading it would be dead code. When the capability turns active: read it once at start, fade by opacity only,
+  and make `moving` false once the fade ends. The strip stagger is also not built.
 
 ## Performance and housekeeping
 

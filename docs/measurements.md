@@ -16,15 +16,12 @@ focus ring, header band). TEST `passed=136`. One window or process at a time; ev
 | M4 | export copy (g15, 1.0 to 2.0 s) | 5 | 108 / 110 / 111 ms | bare ffprobe 41 + bare copy 42 = 83 ms | <= 300 ms: PASS |
 | M4 | export re-encode (t, 0.5 to 2.5 s) | 5 | 108 / 110 / 111 ms | spec grounding 91 ms (single run) | none set; reported |
 | M5 | output duration (`ffprobe`) | 5 + 5 | re-encode 2000 ms every run; copy 1133 ms every run | spans 2000 and 1000 ms | re-encode = span +-0.1 s: PASS. Copy +133 ms: see below |
-| M6 | idle CPU, effect off | 5 | 0 / 0 / 0 ticks per 5 s | spike 0 ticks | ~0: PASS |
-| M6 | CPU, effect on (30 fps) | 5 | 3.40 / 3.80 / 4.00 % of one core | none | <= 10 %: PASS |
-| M7a | Tick-to-Tick gap, effect on | 5 x 300 | session medians 34 / 34 / 34 ms (all gaps 33-35) | FRAME_MS = 33 | median <= 40 ms: PASS |
-| M7b | `.Draw` arm time, effect on | 5 x 300 | 0 / 0 / 0 ms (every frame) | none | median <= 16 ms: PASS (see below) |
+| M6 | idle CPU, nothing moving | 5 | 0 / 0 / 0 ticks per 5 s | spike 0 ticks | ~0: PASS |
 | M8 | release binary size | 1 | 2160272 bytes | spike ui5 1533584 bytes | <= +25 % (1.92 MB): FAIL, +40.9 % |
 | M8 | wgpu-native `.so`, separate | 1 | 9330952 bytes | not in the binary | not part of the budget |
 | M9 | peak RSS, whole session (VmHWM) | 5 | 161644 / 161684 / 161756 kB | spike 148 MB; idle now 153708 / 153944 / 154120 kB | <= +25 % (185 MB): PASS (+9.2 %; idle +4.0 %) |
 
-The size verdict is a FAIL and stays one: the UI, trim, export and fluid code add 0.63 MB over the spike's
+The size verdict is a FAIL and stays one: the UI, trim and export code add 0.63 MB over the spike's
 single window. It was already over budget at C1 (2.03 MB, +32 %).
 
 ## Notes on single numbers
@@ -37,9 +34,7 @@ single window. It was already over budget at C1 (2.03 MB, +32 %).
   decode time (dts), which lags display time by the 2-frame B-reorder delay of this stream (`has_b_frames=2`; 2 frames
   at 15 fps = 133 ms). `-t 0.8666` gives 1.000000 s, `-t 0.8667` gives 1.066667 s.
   Re-encode is exact. The spec's +-0.1 s rule covers the re-encode output only; the UI says so (ad04817).
-- M7b: the numbers above were taken with whole-millisecond `Clock` reads (0 means under 1 ms); the app now reports
-  `frame_us` (microseconds, the whole Draw arm including `after_draw`), so re-measure before quoting a new figure. Cross-check from M6 on: 3.8 % of one core at 30 frames per second is
-  about 1.3 ms of CPU per frame for everything (tick, update, draw, submit), well under 16 ms.
+- Removed measurements: the M6 on / M7a / M7b rows belonged to the background effect that was removed (D8).
 
 ## Why a strip cache HIT took ~219 ms (cause found, no app change)
 
@@ -73,8 +68,8 @@ two sequential processes are the design (one probe, one ffmpeg) and stay.
 
 ## Commands and machine limits
 
-    tools/measure.sh 5            all nine, one at a time      tools/m2_strip.sh selftest, tools/measure.sh selftest
-    tools/m1_window.sh m2_strip.sh m3_scrub.sh m4_export.sh m_idle.sh m7_frame.sh m_size_mem.sh m9_session.sh
+    tools/measure.sh 5            all eight, one at a time     tools/m2_strip.sh selftest, tools/measure.sh selftest
+    tools/m1_window.sh m2_strip.sh m3_scrub.sh m4_export.sh m_idle.sh m_size_mem.sh m9_session.sh
 
 Machine: `nproc` = 6 as run (affinity cpus 0-2,6-8 of 12 threads, 6 cores), `nice -n 19` for everything, kernel
 7.0.0-44-generic, ffmpeg 6.1.1, clang 18.1.3, X11 on the owner's desktop (DISPLAY=:1) with an NVIDIA Vulkan

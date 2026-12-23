@@ -35,10 +35,10 @@ test "ui_handles_draw" {
     // scrim rgba(8,11,15,.68) and the 2 px accent lines are canvas triangles; the playhead is a 3 px line
     assert scrim_ink().a == 0.68 && v.decl.tris.len() >= 9
     assert tiles(v, 3.0, 102.0) == 1
-    // keyboard: left/right, shift left/right, home/end on In, Out and the strip, I and O, F, Tab, Shift+Tab
-    assert v.decl.keys.len() == 23
+    // keyboard: left/right, shift left/right, home/end on In, Out and the strip, I and O, Tab, Shift+Tab
+    assert v.decl.keys.len() == 22
     assert mark_count(v.clone(), TrimMsg.MarkIn) == 1 && mark_count(v.clone(), TrimMsg.MarkOut) == 1
-    assert drawn(AppState.new()).decl.keys.len() == 3
+    assert drawn(AppState.new()).decl.keys.len() == 2
     // one drag target per handle plus the strip; an idle tree has no value chip
     assert tiles(v, 56.0, 22.0) == 0
     assert tiles(drawn(dragging_in(0.5)), 56.0, 22.0) == 1

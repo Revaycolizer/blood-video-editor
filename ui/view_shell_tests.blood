@@ -10,7 +10,7 @@ test "ui_shell_geometry" {
     assert tiles(v, PREV_W, PREV_H) == 1 && tiles(v, 216.0, 122.0) == 1
     // the three columns and their gutters fill the width exactly: 4 + 240 + 4 + 624 + 4 + 240 + 4 = 1120
     assert GUT * 4.0 + SIDE_W * 2.0 + PLAYER_W == 1120.0 && HEAD_H + GUT * 3.0 + ROW_H + TL_H == 680.0
-    // panels are opaque (no alpha over the ambient glow)
+    // panels are opaque
     assert c_panel().a == 1.0 && c_gutter().a == 1.0 && TRACK_LEFT == GUT + 64.0
 }
 

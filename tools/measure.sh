@@ -12,7 +12,7 @@ measure_selftest() {
   o=$(bash "$D/measure.sh" 0 2>&1); [ $? = 2 ] && echo "PASS count 0 refused: $o" || echo "FAIL count 0"
   o=$(bash "$D/measure.sh" 4 2>&1); [ $? = 2 ] && echo "PASS count 4 (< 5) refused: $o" || echo "FAIL count 4"
   o=$(BIN=/nonexistent bash "$D/measure.sh" 5 2>&1); [ $? = 2 ] && echo "PASS missing binary refused: $o" || echo "FAIL missing binary"
-  o=$(grep -c '^  blk "M' "$D/measure.sh"); [ "$o" = 9 ] && echo "PASS nine blocks: $o" || echo "FAIL blocks: $o"
+  o=$(grep -c '^  blk "M' "$D/measure.sh"); [ "$o" = 8 ] && echo "PASS eight blocks: $o" || echo "FAIL blocks: $o"
 }
 
 blk() { # blk TITLE CMD...: header, then the command; a failing block is reported and the sequence goes on
@@ -33,8 +33,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   blk "M2 strip miss/hit"                $P bash "$D/m2_strip.sh" "$BIN" "$TMPDIR/t.mp4" "$N"
   blk "M3 scrub"                         $P bash "$D/m3_scrub.sh" "$BIN" "$TMPDIR/t.mp4" "$N"
   blk "M4 export copy/re-encode + M5 duration check" $P bash "$D/m4_export.sh" "$N"
-  blk "M6 idle CPU, effect off"          $P bash "$D/m_idle.sh" "$BIN" "$N" 5
-  blk "M6 on, M7a tick gap, M7b frame cost (effect on)" $P bash "$D/m7_frame.sh" "$BIN" "$N" 300
+  blk "M6 idle CPU, 5 s, no timer"       $P bash "$D/m_idle.sh" "$BIN" "$N" 5
   blk "M8 binary size, idle RSS"         $P bash "$D/m_size_mem.sh" "$BIN" "$N"
   blk "M8b wgpu shared library"          bash -c 'for f in "$TMPDIR"/wgpu/lib/*.so; do [ -f "$f" ] && echo "$(stat -c "%s bytes" "$f") $(basename "$f")"; done'
   blk "M9 session peak RSS"              $P bash "$D/m9_session.sh" "$N"

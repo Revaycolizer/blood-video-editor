@@ -2,7 +2,7 @@
 
 A small Linux (X11) desktop video trimmer written in Blood 0.0.19 with its native `ui` toolkit.
 Open an mp4, see a thumbnail strip, drag In and Out handles with a still-frame preview that follows the
-playhead, and export the trimmed clip. An optional ambient fluid background can be switched on.
+playhead, and export the trimmed clip.
 It shows typed effects (`provide`-swapped fakes in tests) and measured speed in a small app.
 Not built: play, cut, undo, multi-track, audio editing (see `docs/next-steps.md`).
 
@@ -14,8 +14,6 @@ Not built: play, cut, undo, multi-track, audio editing (see `docs/next-steps.md`
 4. Export: `-c copy` when the cut starts on a keyframe, else re-encode (the mode is reported). Progress from
    `-progress`, Cancel, and a clean failure: the source and any existing output are never touched
    (written to `.part`, then linked into `<name>-trim.mp4`, `-2`, `-3`, ...).
-5. Ambient fluid background (Ambient switch or key F, default off). Fidelity: fluid-like blobs, not a fluid
-   simulation, because user shaders are unavailable on Linux in Blood 0.0.19. It animates only while on and idle.
 
 ## Requirements
 
@@ -43,7 +41,7 @@ The layout is fixed at 1120 x 680 (a bigger window shows margin).
 |---|---|
 | `BVE_OPEN=<path>` | Answers the open dialog with this path (no zenity); used by the scripts. |
 | `BVE_CACHE_DIR=<dir>` | Strip cache base (default `$XDG_CACHE_HOME`, else `$HOME/.cache`, plus `/blood-video-editor`). |
-| `BVE_TIMING=1` | Prints `strip_ms=`, `scrub_ms=`, `export_ms=`, `first_frame_ms=`, `tick_ms=`, `frame_us=` lines (microseconds). |
+| `BVE_TIMING=1` | Prints `strip_ms=`, `scrub_ms=`, `export_ms=`, `first_frame_ms=` lines |
 | `BVE_EXIT_AFTER_FIRST_FRAME=1` | Leaves after the first drawn frame. |
 
 ## Tests

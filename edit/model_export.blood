@@ -22,7 +22,7 @@ pub fn ExportState.pct(s: ExportState) -> u64 { match s { .Exporting(r) => r.pct
 
 pub fn moving_export(s: ExportState) -> bool { match s { .Exporting(_) => true, _ => false } }
 
-/// While exporting, Open, every press that starts a drag (handles, strip) and the fluid effect do not react.
+/// While exporting, Open, every press that starts a drag (handles, strip) do not react.
 /// DragEnd and DragCancel are never blocked: a drag must always be able to end (none can stick after the export).
 pub fn export_blocks(s: ExportState, m: Msg) -> bool {
     if !moving_export(s) { return false }
@@ -35,8 +35,6 @@ pub fn export_blocks(s: ExportState, m: Msg) -> bool {
         .Trim(TrimMsg.Nudge { which: _, delta_ms: _ }) => true
         .Trim(TrimMsg.MarkIn) => true
         .Trim(TrimMsg.MarkOut) => true
-        .Fluid(FluidMsg.Toggle) => true
-        .Fluid(FluidMsg.Input) => true
         _ => false
     }
 }

@@ -14,7 +14,8 @@ fn view_grid(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageI
 }
 
 fn view_body(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageId) {
-    v.col("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
+    let ground = v.style(ui.Style { bg: .Some(c_gutter()) })
+    v.col("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, style: ground }) { mut v =>
         view_header(s.clone(), mut v)
         view_grid(s, mut v, img, still)
     }
@@ -25,19 +26,11 @@ pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId
     view_main_still(s, mut v, th, img, ui.ImageId.none())
 }
 
-/// The whole window: a root `zstack_box` with the ground first (flat #080b0f, or the ambient glow while it is on, seen
-/// only in the gutters) and the UI above it. `img` is the uploaded strip and `still` the uploaded preview frame (none
-/// until the Draw arm has uploaded them). The root `on_input` (every Move, Wheel and Key becomes `Fluid(Input)`, so the
-/// idle gate sees them) exists only while the fluid is on.
+/// The whole window: one flat column on the darkest grey ground (seen only in the gutters), the header and the grid
+/// above it. `img` is the uploaded strip and `still` the uploaded preview frame (none until the Draw arm has uploaded
+/// them). No animation and no root input hook: nothing here asks for a frame.
 pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId, still: ui.ImageId) {
-    let w = v.width()
-    let h = v.height()
-    v.zstack_box(ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
-        fluid_bg(mut v, w, h, s.fluid.energy, default_palette())
-        view_body(s, mut v, img, still)
-    }
-    if s.fluid.fluid_on { v.on_input({ move ev => ui.Reply.Send(Msg.Fluid(FluidMsg.Input)) }) }
-    ambient_key(mut v)
+    view_body(s.clone(), mut v, img, still)
     mark_keys(s.clone(), mut v)
     view_focus_keys(s, mut v)
 }

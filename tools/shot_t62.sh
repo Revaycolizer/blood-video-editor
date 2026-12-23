@@ -1,7 +1,7 @@
 #!/bin/bash
 # T6.2 window screenshots (UI-SAFE, tools/win_safe.sh only): the keyboard focus ring (F1) and the Tab order (F2).
-# Scene A (fluid off): Tab x7 around the ring, then Shift+Tab x2. Scene B (fluid on): Tab to In, Right nudges it,
-# Tab on to Ambient, Enter toggles it. The ring is found in each shot by its colour (#93baed): its size and position
+# Scene A: Tab x6 around the ring, then Shift+Tab x1. Scene B: Tab to In, Right nudges it, Tab on to Open.
+# The ring is found in each shot by its colour (#93baed): its size and position
 # are printed, and a step that does not show the expected ring within 6 s is a FAIL (a frame takes 0.2 to 1.5 s).
 # Usage: DISPLAY=:1 bash tools/shot_t62.sh     Needs scratch/tmp/bve (tools/ui-build.sh) and scratch/tmp/t.mp4.
 D="$(cd "$(dirname "$0")" && pwd)"; . "$D/win_safe.sh"
@@ -24,20 +24,18 @@ step() {
   LAST=$r
 }
 
-echo "== A: fluid off, Tab order In, Out, strip, Export, Ambient, Open, wrap; Shift+Tab back"
+echo "== A: Tab order In, Out, strip, Export, Open, wrap; Shift+Tab back"
 win_start env BVE_OPEN="$TMPDIR/t.mp4" "$BIN" || exit 1
 sleep 5; win_shot "$SH/t62-rest.png"; echo "rest: ring '$(ring "$SH/t62-rest.png")' (none expected)"
 step Tab tab-in 22x88; step Tab tab-out 22x88; step Tab tab-strip 1056x74; step Tab tab-action 128x44
-step Tab tab-ambient 158x50; step Tab tab-open 80x44; step Tab tab-in-wrap 22x88
-step shift+Tab shifttab-open 80x44; step shift+Tab shifttab-ambient 158x50
+step Tab tab-open 80x44; step Tab tab-in-wrap 22x88
+step shift+Tab shifttab-open 80x44
 win_close
 
-echo "== B: fluid on, keys act on the ring"
+echo "== B: keys act on the ring"
 win_start env BVE_OPEN="$TMPDIR/t.mp4" "$BIN" || exit 1
-sleep 5; win_click $((WIN_W - 135)) 44; sleep 3            # the Ambient switch, header right
-LAST=""; step Tab fluid-on-in 22x88; step Right fluid-on-in-nudged 22x88      # one frame right: ring and handle move
-step Tab fluid-on-out 22x88; step Tab fluid-on-strip 1056x74; step Tab fluid-on-action 128x44
-step Tab fluid-on-ambient 158x50
-win_key Return; sleep 3; win_shot "$SH/t62-ambient-enter-toggled.png"; echo "after Enter: ring '$(ring "$SH/t62-ambient-enter-toggled.png")'"
+sleep 5
+LAST=""; step Tab ring-in 22x88; step Right ring-in-nudged 22x88      # one frame right: ring and handle move
+step Tab ring-out 22x88; step Tab ring-strip 1056x74; step Tab ring-action 128x44; step Tab ring-open 80x44
 win_close
 echo "left: [$(pgrep -f '[s]cratch/tmp/bve')] rc=$rc"; exit $rc

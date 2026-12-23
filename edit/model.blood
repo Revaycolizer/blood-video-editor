@@ -6,7 +6,6 @@ pub struct AppState {
     pub strip: StripState,
     pub trim: TrimState,
     pub export: ExportState,
-    pub fluid: FluidState,
     pub focus: FocusState,
 }
 
@@ -15,7 +14,6 @@ pub enum Msg {
     Strip(StripMsg),
     Trim(TrimMsg),
     Export(ExportMsg),
-    Fluid(FluidMsg),
     Focus(FocusMsg),
     Tick,
 }
@@ -23,17 +21,12 @@ pub enum Msg {
 pub fn AppState.new() -> AppState {
     AppState {
         open: OpenState.new(), strip: StripState.Idle, trim: TrimState.new(),
-        export: ExportState.Idle, fluid: FluidState.new(), focus: FocusState.new(),
+        export: ExportState.Idle, focus: FocusState.new(),
     }
 }
 
-/// Work the fluid must yield to: any feature that moves. The fluid's own term is left out (no cycle).
-pub fn busy(s: AppState) -> bool {
-    moving_open(s.open) || moving_strip(s.strip) || moving_trim(s.trim) || moving_export(s.export)
-}
-
-/// True while anything animates or works, so the loop keeps its FRAME_MS timer. Each feature ORs in its own
-/// `moving_x`; the fluid term takes `busy` (T5.2). `now_ms` comes from the loop's Clock.
+/// True while anything works or animates, so the loop keeps its timer. Each feature ORs in its own `moving_x`;
+/// nothing else ever asks for a tick, so an idle window arms none. `now_ms` comes from the loop's Clock.
 pub fn moving(s: AppState, now_ms: u64) -> bool {
-    busy(s) || moving_fluid(s.fluid.clone(), busy(s))
+    moving_open(s.open) || moving_strip(s.strip) || moving_trim(s.trim) || moving_export(s.export)
 }

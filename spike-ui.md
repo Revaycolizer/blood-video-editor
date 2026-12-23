@@ -43,8 +43,8 @@ and "ticks: 10" at the end (ui5-ticks.png, ui5-drag.png). `Shell.every(name, dur
   So a user shader cannot run as a ui background on Linux. NO.
 - The `abi` package (`shader_decl`) only derives C/WGSL/Metal struct layouts, it draws nothing.
 - Drawable instead: `canvas` triangles/strokes with `Drift`/`Time.cycle` (re-evaluated without `draw`),
-  built-in `QUAD_GRADIENT`/`QUAD_GLOW`. Solid triangles proven; an animated mesh was NOT run.
-  Verdict: fluid background = canvas-based procedural, not a shader. Needs its own card.
+  built-in `QUAD_GRADIENT`. Solid triangles proven; an animated mesh was NOT run.
+  Verdict: no shader background on Linux. The animated background it was meant for was removed (owner decision D8).
 
 ## (f) Idle CPU: ~0
 `/proc/PID/stat` utime+stime over 5 s with nothing moving (after timer ended and a drag): 0 ticks (0%).

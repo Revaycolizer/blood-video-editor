@@ -66,7 +66,7 @@ test "model_open_disabled_while_exporting" {
     assert fx.len() == 0
     let (s, fx) = step(s, Msg.Open(OpenMsg.Picked("/v/b.mp4")), 0)
     assert fx.len() == 0 && s.open.phase == Phase.Ready
-    // handles do not move; fluid is off
+    // handles do not move
     let (s, _) = step(s, Msg.Trim(TrimMsg.DragStart(Which.In)), 0)
     let (s, _) = step(s, Msg.Trim(TrimMsg.Nudge { which: Which.Out, delta_ms: -500 }), 0)
     assert !s.trim.is_dragging() && span(s.clone()) == (0, 3000)

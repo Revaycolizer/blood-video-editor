@@ -22,22 +22,21 @@ test "ui_focus_ring_one_per_target" {
     assert tiles(drawn(ringed_state(trimmed(), Ring.Strip)), TRACK_W + 8.0, 88.0) == 1
     assert tiles(drawn(ringed_state(trimmed(), Ring.Action)), 116.0, 36.0) == 1  // header Export 108x28
     assert tiles(drawn(ringed_state(trimmed(), Ring.Open)), 76.0, 36.0) == 1  // Open 68x28
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Ambient)), 158.0, 48.0) == 1  // the 150x40 switch slot
     assert tiles(drawn(ringed_state(exporting(42), Ring.Action)), 224.0, 40.0) == 1  // Cancel 216x32 in the panel
     assert tiles(drawn(ringed_state(with_export(ExportState.Failed("x", 3)), Ring.Action)), 112.0, 40.0) == 1  // Retry 104x32
-    // the ring also shows on an empty window (Ambient and Open exist there)
+    // the ring also shows on an empty window (Open exists there)
     assert tiles(drawn(ringed_state(AppState.new(), Ring.Open)), 76.0, 36.0) == 1
 }
 
 test "ui_focus_keys_follow_the_ring" {
-    // Tab and Shift+Tab are always bound (2), on top of 18 trim keys, I, O and F
-    assert drawn(trimmed()).decl.keys.len() == 23
+    // Tab and Shift+Tab are always bound (2), on top of 18 trim keys, I and O
+    assert drawn(trimmed()).decl.keys.len() == 22
     // a handle or the strip ring adds Left/Right, Shift, Home/End on the root: 6
-    assert drawn(ringed_state(trimmed(), Ring.In)).decl.keys.len() == 29
-    assert drawn(ringed_state(trimmed(), Ring.Strip)).decl.keys.len() == 29
+    assert drawn(ringed_state(trimmed(), Ring.In)).decl.keys.len() == 28
+    assert drawn(ringed_state(trimmed(), Ring.Strip)).decl.keys.len() == 28
     // a button ring adds Enter and Space
-    assert drawn(ringed_state(trimmed(), Ring.Open)).decl.keys.len() == 25
-    assert drawn(ringed_state(trimmed(), Ring.Action)).decl.keys.len() == 25
+    assert drawn(ringed_state(trimmed(), Ring.Open)).decl.keys.len() == 24
+    assert drawn(ringed_state(trimmed(), Ring.Action)).decl.keys.len() == 24
 }
 
 test "ui_export_lock_dims_handles_and_disables_open" {
@@ -48,6 +47,6 @@ test "ui_export_lock_dims_handles_and_disables_open" {
 }
 
 test "ui_header_is_40_high_and_opaque" {
-    // the header row is HEAD_H (40) high on an opaque fill: nothing of the ambient glow sits behind its text
+    // the header row is HEAD_H (40) high on an opaque fill: the flat ground is never behind its text
     assert HEAD_H == 40.0 && count_h(drawn(AppState.new()), HEAD_H) >= 1 && c_header().a == 1.0 && c_panel().a == 1.0
 }

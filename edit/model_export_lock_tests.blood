@@ -19,7 +19,7 @@ test "export_never_swallows_drag_end_or_cancel" {
     let s = mx_ready()
     let (d, _) = step(s.clone(), Msg.Trim(TrimMsg.DragStart(Which.In)), 5)
     assert d.trim.is_dragging()
-    let live = AppState { open: d.open, strip: d.strip, trim: d.trim, export: ExportState.Exporting(ExportRun { pct: 10, label: "" }), fluid: d.fluid, focus: d.focus }
+    let live = AppState { open: d.open, strip: d.strip, trim: d.trim, export: ExportState.Exporting(ExportRun { pct: 10, label: "" }), focus: d.focus }
     assert !export_blocks(live.export.clone(), Msg.Trim(TrimMsg.DragEnd))
     assert !export_blocks(live.export.clone(), Msg.Trim(TrimMsg.DragCancel))
     assert export_blocks(live.export.clone(), Msg.Trim(TrimMsg.HeadStart(0.1)))

@@ -1,7 +1,7 @@
 namespace blood_video_editor
 
-/// Header, 40 px, opaque #0f1216 (nothing of the ambient glow behind its text): "Blood Cut" left, the clip name
-/// centred (two Fill sides around a Hug middle), then the Ambient switch, a ghost Open and the one filled Export.
+/// Header, 40 px, opaque #0f1216: "Blood Cut" left, the clip name centred (two Fill sides around a Hug middle),
+/// then a ghost Open and the one filled Export.
 pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
     let title = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_text())
     let name = text_style(mut v, T13, ui.FACE_MEDIUM, c_text())
@@ -12,7 +12,6 @@ pub fn view_header(s: AppState, mut v: ui.View<Msg>) {
         v.row("head_l", side) { mut v => v.label_styled("Blood Cut", title) }
         if s.open.clip.clone() is .Some(c) { user_label(mut v, file_base(c.path.clone()), name) }
         v.row("head_r", right) { mut v =>
-            ringed(mut v, "ambient_w", ring_is(s.clone(), Ring.Ambient), AMBIENT_W, HEAD_H, R6, |mut v| { view_ambient(s, mut v) })
             view_open_head(s, mut v)
             view_export_head(s, mut v)
         }
