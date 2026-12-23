@@ -1,0 +1,40 @@
+namespace blood_video_editor
+
+// The scrub timer: a Tick is re-armed only while a drag or a frame job is live. Proc.Fake; the frame's `.part`
+// file is seeded (640x360 rgba, `seed_part` and `json` come from update_strip_tests.blood).
+
+fn open_clip(mut a: App) {
+    let c = tclip("/a.mp4", 3, 2, 320, 180, 3000)
+    a.st.open = OpenState { phase: .Ready, clip: .Some(c.clone()) }
+    let (s, _) = step(AppState { open: a.st.open.clone(), ..AppState.new() }, Msg.Trim(TrimMsg.Clip(c)), 0)
+    a.st = s
+}
+
+fn send(mut a: App, m: TrimMsg) -> u64 needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut a, Msg.Trim(m.clone()), mut cmds)
+    cmds.len()
+}
+
+test "update_drag_arms_tick_only_while_dragging" {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
+        let a = App.new()
+        a.lp.base = "/scratch/cache".clone()
+        open_clip(mut a)
+        Table.script(mut a.lp.table, [], 0)
+        seed_part(frame_part(a.lp.base.clone(), 1), cache_dir(a.lp.base.clone()), 640 * 360 * 4)
+        // idle: a Tick arms nothing and no child runs
+        assert tick1(mut a) == 0 && !a.lp.tick_armed && !moving(a.st, 0)
+        // pressing a handle arms ONE Tick; while the drag lasts each Tick re-arms it
+        assert send(mut a, TrimMsg.DragStart(Which.In)) == 1 && a.lp.tick_armed && a.st.trim.is_dragging()
+        assert send(mut a, TrimMsg.DragMove(0.5)) == 0
+        assert tick1(mut a) == 1 && Table.spawn_count(a.lp.table) == 1
+        // release fires the exact frame; the Tick that finds it done arms nothing
+        let _ = send(mut a, TrimMsg.DragEnd)
+        let n: u64 = 0
+        while n < 6 && moving(a.st, 0) { let _ = tick1(mut a); n = n + 1 }
+        assert !a.st.trim.is_dragging() && a.st.trim.frame.is_some() && !moving(a.st, 0)
+        assert tick1(mut a) == 0 && !a.lp.tick_armed
+        App.close(move a)
+    }
+}

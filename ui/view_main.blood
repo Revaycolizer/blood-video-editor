@@ -1,9 +1,51 @@
 namespace blood_video_editor
 
-/// The whole window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
-/// failed, the stage chosen by phase, then the thumbnail strip once a clip is known. `img` is the uploaded strip
-/// (none until the Draw arm has uploaded it). Draw only; no logic beyond layout.
+/// The trim zone (80 high, section 5.3): the strip with the scrub target over it, the scrim, the playhead, the two
+/// handles and the dragged handle's chip, back to front. Built only through named fns (closure rule).
+fn zone(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    let under = ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H), pad: ui.Insets { left: OVER, right: OVER, top: 7.0 } }
+    v.stack("zone", ui.Box { w: ui.Sizing.fixed(ZONE_W), h: ui.Sizing.fixed(ZONE_H) }) { mut v =>
+        v.col("zone_strip", under) { mut v => view_strip(s, img, mut v) }
+        view_scrub(s, mut v)
+        view_scrim(s, mut v)
+        view_playhead(s, mut v)
+        view_handles(s, mut v)
+        view_chip(s, mut v)
+    }
+}
+
+fn trim_body(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, pad: ui.Insets { left: 2.0, right: 2.0, top: S16, bottom: S16 } }
+    v.col("trim_in", box) { mut v =>
+        zone(s, img, mut v)
+        view_labels(s, mut v)
+    }
+}
+
+/// The trim panel (section 5.3, 168 high) once the model holds a clip; before that the strip alone.
+fn view_trim(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
+    if s.trim.trim.is_none() { view_strip(s, img, mut v) } else {
+        panel(mut v, "trim", ui.Sizing.Fill, ui.Sizing.fixed(168.0), |mut v| { trim_body(s, img, mut v) })
+    }
+}
+
+/// Stage of a probed clip: the still once one is uploaded, the clip information until then; a failed frame says so.
+fn view_stage(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
+    if !still.is_none() { view_preview(s, still, mut v) } else {
+        if s.trim.preview_failed { view_status("no preview", mut v) }
+        view_info(s, mut v)
+    }
+}
+
+/// The window without a still (tests, header-only draws).
 pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId) {
+    view_main_still(s, mut v, th, img, ui.ImageId.none())
+}
+
+/// The whole window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
+/// failed, the stage chosen by phase, then the trim panel once a clip is known. `img` is the uploaded strip and
+/// `still` the uploaded preview frame (none until the Draw arm has uploaded them). Draw only; layout.
+pub fn view_main_still(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId, still: ui.ImageId) {
     let root = v.style(ui.Style { bg: .Some(c_bg()) })
     let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S16, pad: ui.Insets.all(S20), style: root }
     v.col("root", box) { mut v =>
@@ -12,12 +54,12 @@ pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId
         match s.open.phase.clone() {
             .NoClip => view_empty(mut v)
             .Probing => view_info(s, mut v)
-            .Ready => view_info(s, mut v)
+            .Ready => view_stage(s, still, mut v)
             .Failed(why) => {
                 view_status(why, mut v)
                 if has_clip { view_info(s, mut v) } else { view_empty(mut v) }
             }
         }
-        view_strip(s, img, mut v)
+        view_trim(s, img, mut v)
     }
 }

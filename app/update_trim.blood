@@ -1,0 +1,98 @@
+namespace blood_video_editor
+
+/// The one running frame job: its child, the scrub seq it answers and the time of the drag input that caused it.
+pub struct FrameRun { pub job: FrameJob, pub seq: u64, pub t0: u64 }
+
+/// Loop-owned state of the preview still: the running job, the uploaded image (`id`, the scrub seq it shows),
+/// `t_in` (time of the newest drag input) and the input time of the newest finished frame (BVE_TIMING scrub_ms).
+pub struct Stills {
+    pub run: Option<FrameRun>, pub id: ui.ImageId, pub up_seq: u64, pub stale: bool, pub uploads: u64,
+    pub t_in: u64, pub ready_seq: u64, pub ready_t0: u64,
+}
+
+pub fn Stills.new() -> Stills {
+    Stills { run: .None, id: ui.ImageId.none(), up_seq: 0, stale: false, uploads: 0, t_in: 0, ready_seq: 0, ready_t0: 0 }
+}
+
+fn drop_run(mut a: App) needs { Proc, Store } {
+    let old = std.mem.replace(mut a.lp.still.run, .None)
+    match old {
+        .Some(r) => frame_abort(mut a.lp.table, r.job.clone())
+        .None => {}
+    }
+}
+
+/// After each step: the model's pending abort and pending frame request become one ffmpeg child (never two).
+pub fn trim_effects(mut a: App) needs { Proc, Store } {
+    if a.st.trim.take_abort() { drop_run(mut a) }
+    match a.st.trim.take_fire() {
+        .None => {}
+        .Some(f) => {
+            if f.abort_prev { drop_run(mut a) }
+            if a.st.open.clip.clone() is .Some(c) {
+                let base = a.lp.base.clone()
+                let job = frame_start(mut a.lp.table, c, f.ms, frame_part(base.clone(), f.seq), base)
+                a.lp.still.run = .Some(FrameRun { job, seq: f.seq, t0: a.lp.still.t_in })
+            }
+        }
+    }
+}
+
+/// A probed clip opens the trim model (full range, playhead 0). No frame is fetched here: the first still
+/// comes with the first scrub or key. Fetching frame 0 at open would add an ffmpeg exec to every open, which
+/// the strip card's tests and M2 count (a cache hit starts none).
+pub fn trim_open(mut a: App, c: Clip, mut more: Vec<Msg>) needs { Proc, Store } {
+    drop_run(mut a)
+    a.lp.still.stale = true
+    more.push(Msg.Trim(TrimMsg.Clip(c.clone())))
+}
+
+/// Drag input times, for scrub_ms (drag to pixels).
+pub fn trim_note(mut a: App, m: Msg, now_ms: u64) {
+    match m {
+        .Trim(TrimMsg.DragMove(_)) => { a.lp.still.t_in = now_ms }
+        .Trim(TrimMsg.Nudge { .. }) => { a.lp.still.t_in = now_ms }
+        _ => {}
+    }
+}
+
+/// One poll of the frame job per Tick; the answer is a message, the model drops stale ones. While dragging the
+/// Tick also asks the model whether a new frame is due (ScrubTick). Nothing here re-arms the timer.
+pub fn poll_trim(mut a: App, mut more: Vec<Msg>) needs { Proc, Store } {
+    let slot = std.mem.replace(mut a.lp.still.run, .None)
+    match slot {
+        .None => {}
+        .Some(r) => {
+            match frame_poll(mut a.lp.table, r.job.clone()) {
+                .Waiting => { a.lp.still.run = .Some(r) }
+                .Ready(img) => {
+                    a.lp.still.ready_seq = r.seq
+                    a.lp.still.ready_t0 = r.t0
+                    more.push(Msg.Trim(TrimMsg.FrameReady(r.seq, img)))
+                }
+                .Failed(_) => more.push(Msg.Trim(TrimMsg.FrameFailed(r.seq)))
+            }
+        }
+    }
+    if a.st.trim.is_dragging() { more.push(Msg.Trim(TrimMsg.ScrubTick)) }
+}
+
+/// Draw arm only (needs the slot's window): uploads the newest applied still, releasing the stale one on a clip
+/// change, and reports `scrub_ms` (drag input to pixels uploaded) when it is the frame a drag asked for.
+pub fn Stills.flush(mut st: Stills, t: TrimState, mut sh: ui.Window) needs { ui.WindowHost, std.sys.Clock, std.sys.Env, std.sys.Stdio } {
+    if st.stale {
+        if !st.id.is_none() { sh.release_image(st.id) }
+        st.id = ui.ImageId.none()
+        st.up_seq = 0
+        st.stale = false
+    }
+    if t.scrub.applied == st.up_seq { return }
+    if t.frame.clone() is .Some(img) {
+        st.id = sh.replace_image(st.id, img.bytes.view_of(), img.w.to_u64(), img.h.to_u64())
+        st.up_seq = t.scrub.applied
+        st.uploads = st.uploads + 1
+        if st.ready_seq == st.up_seq && st.ready_t0 > 0 {
+            emit("scrub_ms", std.sys.Clock.now() / 1_000_000 - st.ready_t0)
+        }
+    }
+}

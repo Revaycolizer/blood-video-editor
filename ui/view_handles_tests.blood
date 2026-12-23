@@ -1,0 +1,42 @@
+namespace blood_video_editor
+
+// Handles, playhead, footer labels and value chip, on a built tree (no window). Clip 320x180, 3000 ms.
+// `drawn`, `state_with`, `clip_at`, `all_text` come from view_tests.blood and `tiles` from view_strip_tests.blood.
+
+fn trimmed() -> AppState {
+    let c = clip_at("/v/a.mp4")
+    let (s, _) = step(state_with(c.clone()), Msg.Trim(TrimMsg.Clip(c)), 0)
+    s
+}
+
+fn dragging_in(ratio: f64) -> AppState {
+    let (a, _) = step(trimmed(), Msg.Trim(TrimMsg.DragStart(Which.In)), 0)
+    let (b, _) = step(a, Msg.Trim(TrimMsg.DragMove(ratio)), 1)
+    b
+}
+
+test "ui_handles_draw" {
+    let v = drawn(trimmed())
+    // two handle visuals 14x80; their hit nodes (and wrappers) are at least 28 wide
+    assert tiles(v, 14.0, 80.0) == 2 && tiles(v, 28.0, 80.0) >= 2
+    // scrim alpha 0.55 (canvas triangles: two quads outside In/Out, one cap) and the 2 px playhead line
+    assert scrim_ink().a == 0.55 && v.decl.tris.len() >= 9
+    assert tiles(v, 2.0, 72.0) == 1
+    // keyboard: left/right, shift left/right, home/end on In, Out and the strip
+    assert v.decl.keys.len() == 18
+    // one drag target per handle plus the strip; an idle tree has no value chip
+    assert tiles(v, 56.0, 22.0) == 0
+    assert tiles(drawn(dragging_in(0.5)), 56.0, 22.0) == 1
+}
+
+test "ui_labels_format" {
+    let (a, b, c) = trim_labels(Trim.make(3200, 11800, 20000))
+    assert a == fmt_duration(3200) && b == fmt_duration(11800) && c == fmt_duration(8600)
+    assert fmt_clock(7400) == "00:07.4" && fmt_clock(19800) == "00:19.8" && fmt_clock(0) == "00:00.0"
+    let t = all_text(drawn(trimmed()))
+    assert t.contains("In") && t.contains("Out") && t.contains("Length")
+    assert t.contains(fmt_duration(0)) && t.contains(fmt_duration(3000))
+    // the chip shows the dragged handle's time while dragging, and only then
+    assert all_text(drawn(dragging_in(0.5))).contains("00:01.5")
+    assert !t.contains("00:01.5")
+}

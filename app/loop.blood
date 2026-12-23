@@ -53,7 +53,8 @@ pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from
                     if move leased is .Some(lw) {
                         defer r.restore_slot(slot, move lw)
                         Images.flush(mut a.lp.im, mut lw.sh)
-                        view_main(a.st, mut lw.session.scene.draft, ui.Theme.dark(), a.lp.im.id)
+                        Stills.flush(mut a.lp.still, a.st.trim, mut lw.sh)
+                        view_main_still(a.st, mut lw.session.scene.draft, ui.Theme.dark(), a.lp.im.id, a.lp.still.id)
                     }
                     pump = r.after_draw()
                     frames = frames + 1
