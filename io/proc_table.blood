@@ -1,0 +1,30 @@
+namespace blood_video_editor
+
+/// Child table. `kids` holds live children (Live only; the linear Vec makes the Table linear: consume it
+/// with Table.close). `left` is the Fake read cursor, `code` the exit code once finished. `chunks`/`exits`
+/// are the Fake script of each handle; `qc`/`qx` are scripts queued for the next spawns; `spawns` counts them.
+pub struct Table {
+    pub kids: Vec<Option<std.sys.IoChild>>,
+    pub left: Vec<u64>,
+    pub code: Vec<Option<i32>>,
+    pub chunks: Vec<Vec<str>>,
+    pub exits: Vec<i32>,
+    pub qc: Vec<Vec<str>>,
+    pub qx: Vec<i32>,
+    pub spawns: u64,
+}
+
+pub fn Table.new() -> Table {
+    Table {
+        kids: Vec.new_linear<Option<std.sys.IoChild>>(), left: [], code: [],
+        chunks: [], exits: [], qc: [], qx: [], spawns: 0,
+    }
+}
+
+/// Fake: queue the output chunks and exit code of the next spawned child (default: no output, exit 0).
+pub fn Table.script(mut t: Table, chunks: Vec<str>, code: i32) {
+    t.qc.push(chunks.clone())
+    t.qx.push(code)
+}
+
+pub fn Table.spawn_count(t: Table) -> u64 { t.spawns }

@@ -1,0 +1,11 @@
+namespace blood_video_editor
+
+/// Open a clip: stat the file (follows symlinks; no subprocess), then ONE ffprobe through Proc.
+/// Missing file or ffprobe exit != 0 is CannotRead; ffprobe that cannot start (exit 127) is ProbeSpawn.
+pub fn probe_clip(mut t: Table, path: str) -> Clip needs { Proc, std.sys.Fs } fails { AppError } {
+    let st = try { std.sys.Fs.stat(path)? } catch { _ => fail AppError.CannotRead }
+    let out = proc_run(mut t, probe_argv(path))
+    if out.code == 127 { fail AppError.ProbeSpawn }
+    if out.code != 0 { fail AppError.CannotRead }
+    parse_probe(out.text, path, st.len, st.modified.ns)?
+}

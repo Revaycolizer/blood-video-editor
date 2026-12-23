@@ -1,0 +1,40 @@
+namespace blood_video_editor
+
+// Failure paths of probe_clip: each maps to one AppError and never panics.
+
+test "open_probe_exit1_is_cannot_read" {
+    provide { Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let t = Table.new()
+        Table.script(mut t, ["partial"], 1)
+        let r: i32 = try { probe_clip(mut t, "/a.mp4")?; 0 } catch { AppError.CannotRead => 1, _ => 2 }
+        assert r == 1
+        Table.close(move t)
+    }
+}
+
+test "open_probe_spawn_fails" {
+    provide { Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        std.sys.write_text("/a.mp4", "xyz")?
+        let t = Table.new()
+        Table.script(mut t, [], 127)
+        let r: i32 = try { probe_clip(mut t, "/a.mp4")?; 0 } catch { AppError.ProbeSpawn => 1, _ => 2 }
+        assert r == 1
+        // a file that is not there never reaches ffprobe
+        let before = Table.spawn_count(t)
+        let r2: i32 = try { probe_clip(mut t, "/none.mp4")?; 0 } catch { AppError.CannotRead => 1, _ => 2 }
+        assert r2 == 1 && Table.spawn_count(t) == before
+        Table.close(move t)
+    }
+}
+
+test "open_no_video_stream" {
+    provide { Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        std.sys.write_text("/a.mp3", "xyz")?
+        let t = Table.new()
+        Table.script(mut t, ["{\"streams\":[{\"codec_type\":\"audio\"}],\"format\":{\"duration\":\"3.0\"}}"], 0)
+        let r: i32 = try { probe_clip(mut t, "/a.mp3")?; 0 } catch { AppError.NoVideoTrack => 1, _ => 2 }
+        assert r == 1
+        Table.close(move t)
+    }
+}

@@ -1,0 +1,49 @@
+namespace blood_video_editor
+
+/// What the loop must do after a step. Data only: the loop runs them (dialog, ffprobe, status line).
+@derive(Eq)
+pub enum Effect { PickFile, Probe(str), ShowError(str) }
+
+@derive(Eq)
+pub enum Phase { NoClip, Probing, Ready, Failed(str) }
+
+pub enum OpenMsg {
+    Open,
+    Picked(str),
+    Cancelled,
+    Missing,
+    Probed(Clip),
+    ProbeFailed(AppError),
+}
+
+/// `clip` is the last clip that opened fine; a failed open never clears it.
+pub struct OpenState { pub phase: Phase, pub clip: Option<Clip> }
+
+pub fn OpenState.new() -> OpenState { OpenState { phase: .NoClip, clip: .None } }
+
+fn failed(s: OpenState, e: AppError) -> (OpenState, Vec<Effect>) {
+    let why = user_text(e)
+    (OpenState { phase: .Failed(why.clone()), clip: s.clip.clone() }, [Effect.ShowError(why)])
+}
+
+pub fn step_open(s: OpenState, m: OpenMsg) -> (OpenState, Vec<Effect>) {
+    match m {
+        .Open => {
+            // a second click while probing is ignored; otherwise ask for the dialog
+            if s.phase == Phase.Probing { return (s.clone_state(), []) }
+            (s.clone_state(), [Effect.PickFile])
+        }
+        .Picked(path) => (OpenState { phase: .Probing, clip: s.clip.clone() }, [Effect.Probe(path.clone())])
+        .Cancelled => (s.clone_state(), [])
+        .Missing => failed(s, AppError.ZenityMissing)
+        .Probed(c) => (OpenState { phase: .Ready, clip: .Some(c.clone()) }, [])
+        .ProbeFailed(e) => failed(s, e)
+    }
+}
+
+/// Only the probe moves; an open dialog is polled at DIALOG_POLL_MS and is not "moving".
+pub fn moving_open(s: OpenState) -> bool { s.phase == Phase.Probing }
+
+fn OpenState.clone_state(s: OpenState) -> OpenState {
+    OpenState { phase: s.phase.clone(), clip: s.clip.clone() }
+}

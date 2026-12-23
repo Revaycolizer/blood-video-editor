@@ -1,0 +1,67 @@
+namespace blood_video_editor
+
+// Pure model tests: no Proc, no Fs, no clock; now_ms is an argument.
+
+fn sample_clip(path: str) -> Clip {
+    Clip {
+        path: path.clone(), size: 1, mtime: 2, duration_ms: 3000, width: 320, height: 180,
+        fps_num: 15, fps_den: 1, has_audio: false, vcodec: "h264",
+    }
+}
+
+fn feed(move s: AppState, move m: OpenMsg) -> (AppState, Vec<Effect>) {
+    step(move s, Msg.Open(m), 0)
+}
+
+test "step_open_requests_dialog" {
+    let (s, fx) = feed(AppState.new(), OpenMsg.Open)
+    assert fx.len() == 1 && fx[0] == Effect.PickFile
+    assert s.open.phase == Phase.NoClip
+    assert !moving(s, 0)
+}
+
+test "step_picked_goes_probing" {
+    let (s, fx) = feed(AppState.new(), OpenMsg.Picked("/v/a.mp4"))
+    assert s.open.phase == Phase.Probing
+    assert fx.len() == 1 && fx[0] == Effect.Probe("/v/a.mp4")
+    let (s2, fx2) = feed(move s, OpenMsg.Cancelled)
+    assert fx2.len() == 0 && s2.open.phase == Phase.Probing
+}
+
+test "step_probed_goes_ready" {
+    let (s, _) = feed(AppState.new(), OpenMsg.Picked("/v/a.mp4"))
+    let (r, fx) = feed(move s, OpenMsg.Probed(sample_clip("/v/a.mp4")))
+    assert r.open.phase == Phase.Ready && fx.len() == 0
+    let c = r.open.clip.clone().get()?
+    assert c.path == "/v/a.mp4"
+    assert !moving(r, 0)
+}
+
+test "step_probe_failed_keeps_previous_clip" {
+    let (s, _) = feed(AppState.new(), OpenMsg.Probed(sample_clip("/v/a.mp4")))
+    let (s, _) = feed(move s, OpenMsg.Picked("/v/b.mp4"))
+    let (f, fx) = feed(move s, OpenMsg.ProbeFailed(AppError.CannotRead))
+    assert f.open.phase == Phase.Failed("cannot read file")
+    assert fx.len() == 1 && fx[0] == Effect.ShowError("cannot read file")
+    let c = f.open.clip.clone().get()?
+    assert c.path == "/v/a.mp4"
+    let (m, mfx) = feed(move f, OpenMsg.Missing)
+    assert m.open.phase == Phase.Failed("file dialog needs zenity: install it") && mfx.len() == 1
+}
+
+test "moving_false_when_idle" {
+    let s = AppState.new()
+    assert !moving(s, 0) && !moving(s, 999999)
+    let (s, _) = step(move s, Msg.Tick, 16)
+    assert !moving(s, 16)
+    let (s, _) = feed(move s, OpenMsg.Open)
+    assert !moving(s, 16)
+}
+
+test "moving_true_while_probing" {
+    let (s, _) = feed(AppState.new(), OpenMsg.Picked("/v/a.mp4"))
+    assert moving(s, 0)
+    let (s, _) = feed(move s, OpenMsg.Open)
+    assert moving(s, 5)
+    assert POLL_MS == 16 && FRAME_MS == 33 && DIALOG_POLL_MS == 250
+}

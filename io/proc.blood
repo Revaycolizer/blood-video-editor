@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+/// Plain copyable id: an index into the Table. The linear child never leaves the Table.
+@derive(Copy)
+pub struct Handle { pub id: u64 }
+
+/// What one poll returned: new stdout text, and whether the child has finished.
+pub struct Chunk { pub text: str, pub done: bool }
+
+/// A finished run: all stdout and the exit code (127 = could not start, -1 = aborted).
+pub struct Out { pub text: str, pub code: i32 }
+
+/// One service, two layers (Proc.Live, Proc.Fake). Every method gets the Table that owns the children.
+pub service Proc {
+    fn spawn(mut t: Table, argv: Vec<str>) -> Handle
+    fn poll(mut t: Table, h: Handle, ms: u64) -> Chunk
+    fn try_wait(mut t: Table, h: Handle) -> Option<i32>
+    fn abort(mut t: Table, h: Handle)
+}
+
+/// Spawn, poll until the child is done, return everything it printed. One spawn. `ms` bounds each poll.
+pub fn proc_run(mut t: Table, argv: Vec<str>) -> Out needs { Proc } {
+    let h = Proc.spawn(mut t, argv)
+    let text = ""
+    while true {
+        let c = Proc.poll(mut t, h, 20)
+        text = "${text}${c.text}"
+        if c.done { break }
+    }
+    let code = match Proc.try_wait(mut t, h) {
+        .Some(n) => n
+        .None => -1
+    }
+    Out { text, code }
+}

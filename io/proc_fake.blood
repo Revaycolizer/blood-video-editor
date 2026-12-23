@@ -1,0 +1,39 @@
+namespace blood_video_editor
+
+/// Scripted children, no process. spawn takes the next queued script (Table.script), poll hands out its chunks
+/// one per call and then reports done with the scripted exit code; abort ends a child with -1.
+pub layer Proc.Fake: Proc {
+    fn spawn(mut t: Table, argv: Vec<str>) -> Handle {
+        let id = t.kids.len()
+        let chunks: Vec<str> = []
+        let code: i32 = 0
+        if t.qc.len() > 0 {
+            chunks = try { t.qc.remove(0)? } catch { _ => [] }
+            code = try { t.qx.remove(0)? } catch { _ => 0 }
+        }
+        t.kids.push_linear(.None)
+        t.left.push(0)
+        t.code.push(.None)
+        t.chunks.push(chunks)
+        t.exits.push(code)
+        t.spawns = t.spawns + 1
+        Handle { id }
+    }
+
+    fn poll(mut t: Table, h: Handle, ms: u64) -> Chunk {
+        if t.code[h.id].is_some() { return Chunk { text: "", done: true } }
+        let n = t.left[h.id]
+        if n < t.chunks[h.id].len() {
+            t.left[h.id] = n + 1
+            return Chunk { text: t.chunks[h.id][n].clone(), done: false }
+        }
+        t.code[h.id] = .Some(t.exits[h.id])
+        Chunk { text: "", done: true }
+    }
+
+    fn try_wait(mut t: Table, h: Handle) -> Option<i32> { t.code[h.id].clone() }
+
+    fn abort(mut t: Table, h: Handle) {
+        if t.code[h.id].is_none() { t.code[h.id] = .Some(-1) }
+    }
+}

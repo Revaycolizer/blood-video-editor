@@ -1,0 +1,17 @@
+namespace blood_video_editor
+
+/// One transition: forwards each message to its sub-module's step_x and returns the new state plus effects.
+/// `now_ms` is passed in by the loop (from Clock); edit/ never reads a clock or starts a process.
+pub fn step(move state: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<Effect>) {
+    match msg {
+        .Open(m) => {
+            let (o, fx) = step_open(state.open, m)
+            (AppState { open: o, strip: StripState {}, trim: TrimState {}, export: ExportState {}, fluid: FluidState {} }, fx)
+        }
+        .Strip(_) => (state, [])
+        .Trim(_) => (state, [])
+        .Export(_) => (state, [])
+        .Fluid(_) => (state, [])
+        .Tick => (state, [])
+    }
+}

@@ -1,0 +1,6 @@
+namespace blood_video_editor
+
+// Loop timings in milliseconds (O7). Read by the app loop; edit/ never reads a clock.
+pub const POLL_MS: u64 = 16
+pub const FRAME_MS: u64 = 33
+pub const DIALOG_POLL_MS: u64 = 250

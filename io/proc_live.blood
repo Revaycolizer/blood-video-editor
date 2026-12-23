@@ -1,0 +1,82 @@
+namespace blood_video_editor
+
+fn exit_code(x: std.sys.Exit) -> i32 {
+    match x {
+        .Code(n) => n.to_i32()
+        _ => -1
+    }
+}
+
+/// Real children: spawn_io into the table, read_stdout_within(ms) on poll, abort consumes the child.
+/// This is the only file that names std.sys.Process; Table.close and Table.put live here too.
+pub layer Proc.Live: Proc needs { std.sys.Process } {
+    fn spawn(mut t: Table, argv: Vec<str>) -> Handle {
+        let cmd = std.sys.argv_command(argv)
+        let opts = std.sys.SpawnOptions {
+            stdin: std.sys.StdinMode.Null, stdout: std.sys.Stream.Capture,
+            stderr: std.sys.Stream.Null, own_group: false, reset_sigpipe: false,
+        }
+        let id = t.kids.len()
+        let spawned: Option<std.sys.IoChild> = try { .Some(std.sys.spawn_io(cmd, opts)?) } catch { std.sys.IoError { .. } => .None }
+        let failed = spawned.is_none()
+        t.kids.push_linear(move spawned)
+        t.left.push(0)
+        t.code.push(if failed { .Some(127) } else { .None })
+        t.spawns = t.spawns + 1
+        Handle { id }
+    }
+
+    fn poll(mut t: Table, h: Handle, ms: u64) -> Chunk {
+        let slot = std.mem.replace(mut t.kids[h.id], .None)
+        match move slot {
+            .None => Chunk { text: "", done: true }
+            .Some(c) => {
+                let buf = std.bytes.Bytes.new()
+                let n = try { std.sys.IoChild.read_stdout_within(mut c, mut buf, ms * 1000000)? } catch { _ => 0 }
+                let st = try { std.sys.IoChild.try_wait(mut c)? } catch { _ => .None }
+                if st is .Some(x) {
+                    // exited: drain what it wrote before it went, then reap
+                    let m = try { std.sys.IoChild.read_stdout_within(mut c, mut buf, 5000000)? } catch { _ => 0 }
+                    let text = try { buf.to_str()? } catch { _ => "" }
+                    t.code[h.id] = .Some(exit_code(x))
+                    std.sys.IoChild.abort(move c)
+                    Chunk { text, done: true }
+                } else {
+                    let text = try { buf.to_str()? } catch { _ => "" }
+                    Table.put(mut t, h.id, move c)
+                    Chunk { text, done: false }
+                }
+            }
+        }
+    }
+
+    fn try_wait(mut t: Table, h: Handle) -> Option<i32> { t.code[h.id].clone() }
+
+    fn abort(mut t: Table, h: Handle) {
+        let slot = std.mem.replace(mut t.kids[h.id], .None)
+        if move slot is .Some(c) {
+            std.sys.IoChild.abort(move c)
+            t.code[h.id] = .Some(-1)
+        }
+    }
+}
+
+/// Aborts any child still held, then drops the table. Every path consumes every child.
+pub fn Table.close(move t: Table) needs { std.sys.Process } {
+    let Table { kids, left: _, code: _, chunks: _, exits: _, qc: _, qx: _, spawns: _ } = move t
+    Vec.drain_with(move kids) { move slot =>
+        match move slot {
+            .Some(c) => std.sys.IoChild.abort(move c)
+            .None => {}
+        }
+    }
+}
+
+/// Put a child back into its slot. `replace` hands back what was there (always `.None`); consume it.
+pub fn Table.put(mut t: Table, id: u64, move c: std.sys.IoChild) needs { std.sys.Process } {
+    let old = std.mem.replace(mut t.kids[id], .Some(move c))
+    match move old {
+        .Some(x) => std.sys.IoChild.abort(move x)
+        .None => {}
+    }
+}
