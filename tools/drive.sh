@@ -12,7 +12,7 @@ BIN="$1"; CLIP="$2"; ERR="$3"; X0="${4:-68}"; N="${5:-20}"; DX="${6:-10}"
 : > "$ERR"
 win_start bash -c 'exec env BVE_OPEN="$1" BVE_TIMING=1 "$0" 2>"$2"' "$BIN" "$CLIP" "$ERR" || exit 1
 sleep 4                                   # probe and strip settle before the press
-Y=564                                      # the handle row: window y 456 + 29 + 43 + 36 (timeline zone, d2 layout)
+Y=${HANDLE_Y:-512}                           # the handle row (window y), same as m4_export.sh
 win_move $((X0 + 3)) "$Y"; sleep 0.3; win_move "$X0" "$Y"; sleep 0.3   # hover first (without it 2 of 6 drags fired no frame)
 win_drag "$X0" "$Y" $((X0 + N * DX)) "$Y" "$N"; rc=$?
 sleep 1.2                                 # the last frame job answers

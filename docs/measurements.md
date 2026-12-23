@@ -1,77 +1,54 @@
 # Measurements (final binary)
 
-Run: `DISPLAY=:1 nice -n 19 taskset -c 0-2,6-8 bash tools/measure.sh 5 > $TMPDIR/measure.log` (2026-12-23, 15:00 EAT).
-Binary: release `bve`, 2160272 bytes, built by `tools/ui-build.sh` after the critique fixes (frame 0 at open,
-focus ring, header band). TEST `passed=136`. One window or process at a time; every window opened through
-`tools/win_safe.sh` and closed after its run. Budgets are D3 (01-spec.md): budgets, not guarantees.
+Run: `DISPLAY=:1 bash tools/measure.sh 5` (2026-12-23, 18:54 to 19:00 EAT). Binary: release `bve`, 2,229,904 bytes
+(sha256 2086a4cb1db79d16), commit `3181ffc`. Every job pinned to 3 cores (`taskset -c 0-2,6-8`) at `nice -n 19`, one window
+or process at a time, ffmpeg 6.1.1, X11 on the owner's desktop. Each row is n=5 as min / median / max unless noted.
+Clips: `t.mp4` (320x180, 3 s), `g15.mp4` (keyframe each second), `real.mp4` (1280x720, 12 s, keyframe each second).
 
-## The nine numbers
+| # | What | Result | Budget | Verdict |
+|---|------|--------|--------|---------|
+| M1 | First window (n=7) | 134 / 138 / 145 ms | none | measured |
+| M1b | First frame: empty, `t.mp4`, `real.mp4` | 199/230/236, 216/219/228, 215/225/237 ms | none | measured |
+| M2 | Strip, miss, `t.mp4` | 68 / 69 / 75 ms (bare ffmpeg 51 / 54 / 63) | 250 ms | PASS, 1 ffmpeg |
+| M2 | Strip, hit | 0 / 1 / 1 ms, 0 ffmpeg started | 250 ms | PASS |
+| M10 | Strip, miss, `real.mp4` | 265 / 268 / 315 ms (bare ffmpeg 230 / 243 / 268) | 250 ms | median misses by 18 ms |
+| M3 | Scrub, `t.mp4`, n=35 steps | 69 / 91 / 129 ms | max 150 ms | PASS |
+| M11 | Scrub, `real.mp4`, n=59 steps | 89 / 128 / 167 ms (bare frame 81 / 86 / 89) | max 150 ms | **FAIL** on max, median under |
+| M4 | Export, copy, `g15.mp4`, 1 s | 154 / 157 / 182 ms | 300 ms | PASS |
+| M4 | Export, re-encode, 2 s | 129 / 134 / 148 ms | none | measured |
+| M12 | Export, copy, `real.mp4`, 0 to 6 s | 160 / 166 / 169 ms | 300 ms | PASS |
+| M12 | Export, re-encode, `real.mp4`, 3 to 9 s | 977 / 983 / 1013 ms | none | measured |
+| M6 | Idle CPU over 5 s | 0 / 0 / 0 ticks (0.00 %) | about 0 % | PASS |
+| M8 | Binary size | 2,229,904 B, +45.4 % over the 1,533,584 B spike | +25 % | **FAIL**, accepted |
+| M8 | wgpu library (separate) | 9,330,952 B | not counted | measured |
+| M9 | Idle memory (RSS) | 155,656 / 155,744 / 155,916 kB | +25 % of 148 MB | PASS |
+| M9 | Session peak memory | 163,236 / 163,400 / 163,600 kB | +25 % of 148 MB | PASS (+10.4 %) |
 
-| # | What | N | min / median / max | Baseline | Budget and verdict |
-|---|---|---|---|---|---|
-| M1 | launch to first own window | 7 | 129 / 134 / 144 ms | 137 ms median (C1 build) | none set; reported. Run 1 was not truly cold |
-| M2 | strip, cache miss (`strip_ms`) | 5 | 197 / 199 / 220 ms | bare strip ffmpeg 48 / 50 / 52 ms | <= 250 ms: PASS (floor effect, see below) |
-| M2 | strip, cache hit (`strip_ms`) | 5 | 204 / 218 / 222 ms | 0 ffmpeg execs | <= 250 ms PASS; hit = 0 strip execs: PASS (miss 1) |
-| M3 | scrub, drag input to pixels | 35 frames (5 drags) | 60 / 87 / 110 ms | bare frame 56 / 63 / 76 ms | <= 150 ms: PASS |
-| M4 | export copy (g15, 1.0 to 2.0 s) | 5 | 108 / 110 / 111 ms | bare ffprobe 41 + bare copy 42 = 83 ms | <= 300 ms: PASS |
-| M4 | export re-encode (t, 0.5 to 2.5 s) | 5 | 108 / 110 / 111 ms | spec grounding 91 ms (single run) | none set; reported |
-| M5 | output duration (`ffprobe`) | 5 + 5 | re-encode 2000 ms every run; copy 1133 ms every run | spans 2000 and 1000 ms | re-encode = span +-0.1 s: PASS. Copy +133 ms: see below |
-| M6 | idle CPU, nothing moving | 5 | 0 / 0 / 0 ticks per 5 s | spike 0 ticks | ~0: PASS |
-| M8 | release binary size | 1 | 2160272 bytes | spike ui5 1533584 bytes | <= +25 % (1.92 MB): FAIL, +40.9 % |
-| M8 | wgpu-native `.so`, separate | 1 | 9330952 bytes | not in the binary | not part of the budget |
-| M9 | peak RSS, whole session (VmHWM) | 5 | 161644 / 161684 / 161756 kB | spike 148 MB; idle now 153708 / 153944 / 154120 kB | <= +25 % (185 MB): PASS (+9.2 %; idle +4.0 %) |
+Output durations: re-encode is exact (2000 ms for a 2 s span, 6000 ms for 6 s). Copy overshoots by the stream's
+2-frame B-reorder delay (1133 ms for 1 s on 15 fps, 6083 ms for 6 s); the UI says so. Every export left the source file
+unchanged (hash checked) and no `.part` files behind.
 
-The size verdict is a FAIL and stays one: the UI, trim and export code add 0.63 MB over the spike's
-single window. It was already over budget at C1 (2.03 MB, +32 %).
+## Notes
 
-## Notes on single numbers
+- **Scrub on 720p misses its budget at the max (167 ms).** Bare ffmpeg takes 81 to 89 ms, so about 40 ms of the median
+  is decode to RGBA, upload and redraw. 8 or 9 of the 20 drag steps are dropped on purpose (stale requests), so the
+  latest position always wins. Not fixed.
+- **Binary size** grew with the UI and trim and export code (the spike was one window). It was +32 % at the first UI
+  and is +45 % after the redesign (14 view modules). Not shrunk: the owner chose to stop optimising. The budget is
+  recorded as missed, not moved.
+- **Strip hit** is now about 1 ms with no ffmpeg; an earlier build showed about 219 ms because `strip_ms` counted window
+  and GPU start-up. Fixed by taking the clock at the first tick (commit `1750843`).
+- **Export** is two processes by design: one keyframe `ffprobe` (about 41 ms) then one `ffmpeg` (about 42 ms), plus
+  a few ms to see the exit; the poll interval is shorter while exporting.
+- **Idle CPU is 0** because nothing animates. The ambient background was removed on purpose, with its measurements.
+- The first run of M3 and M11 showed 0 frames because `tools/drive.sh` still pressed the old handle row (y 564). It
+  now uses `HANDLE_Y` (default 512) like `m4_export.sh`; the scrub rows above come from the re-run.
+- Not measured: clips longer than a minute, exports over 1 minute, resizing below 1120x680, other machines.
 
-- M2: miss and hit read the same (~200 ms) because `strip_ms` stops at the first Tick, and the first Tick
-  cannot run before the window is up (cause below). Bare strip ffmpeg is 50 ms, so the real miss cost is hidden
-  under window start-up. The honest strip evidence is the exec count: 1 strip ffmpeg on a miss, 0 on a hit
-  (`tools/m2_strip.sh` counts only argv with the `tile=` filter; the frame-0 still ffmpeg is not a strip exec).
-- M5 copy: 1133 ms for a 1000 ms span. Not a group-of-pictures effect (r1a): ffmpeg ends a stream copy by packet
-  decode time (dts), which lags display time by the 2-frame B-reorder delay of this stream (`has_b_frames=2`; 2 frames
-  at 15 fps = 133 ms). `-t 0.8666` gives 1.000000 s, `-t 0.8667` gives 1.066667 s.
-  Re-encode is exact. The spec's +-0.1 s rule covers the re-encode output only; the UI says so (ad04817).
-- Removed measurements: the M6 on / M7a / M7b rows belonged to the background effect that was removed (D8).
+## Commands
 
-## Why a strip cache HIT took ~219 ms (cause found, no app change)
+    tools/measure.sh 5          all twelve blocks, one at a time      tools/measure.sh selftest
+    tools/m3_scrub.sh BIN CLIP  scrub alone (needs the window and DISPLAY)
 
-1. Same launch, no strace, 5 runs, hit: `strip_ms` / `first_frame_ms` = 197/197, 222/222, 225/224, 196/195,
-   235/234. The hit's `strip_ms` equals the time to the first drawn frame.
-2. `strace -f -tt` of a hit: the cache file `...-10x114x64.rgba` is opened right after the probe (strip load is
-   synchronous in `strip_start`, `strip_t0` set there), then libvulkan, nvidia, wgpu and the X11 connect follow.
-   `write(2, "strip_ms=..")` comes after the window and GPU set-up. The Tick that polls the finished job is queued
-   by `App.kick` when the loop starts, and the loop starts the window first. Strace inflates the set-up to
-   3.4 s; without it the set-up is ~200 ms.
-3. So it is not POLL_MS (16 ms), not the probe (41 ms, before `strip_t0`), and not ffmpeg. It is window and GPU
-   start-up counted inside `strip_ms`.
-
-Cheap fix (not done, app code is out of this card): take `strip_t0` at the first Tick or first frame, or
-emit `strip_ms` for a hit at `strip_begin`. The hit is in memory by then; the number would drop to about 1 ms.
-
-## Why export takes ~110 ms against ~62 to 91 ms of bare ffmpeg
-
-`strace -f -tt` of one copy export (click to `export_ms=112`; strace slows each step a little):
-
-    +0 ms    ffprobe (keyframes around in and out) exec
-    +42 ms   ffprobe exits, ffmpeg -c copy exec
-    +87 ms   ffmpeg exits
-    +112 ms  link of the `.part` into place, `export_ms` written
-
-- 41 ms is the keyframe ffprobe (bare 41 ms), run before the ffmpeg so the plan can pick copy or re-encode.
-- 42 ms is the ffmpeg itself (bare 42 ms). Together 83 ms, inside the 62 to 91 ms range of the single bare runs.
-- ~25 ms is detection: the exit is seen at the next Tick (FRAME_MS 33 ms, `Proc.poll` waits at most POLL_MS 16).
-Cheap fix (not done): while exporting, poll at a shorter interval (about 10 ms); it removes most of the 25 ms. The
-two sequential processes are the design (one probe, one ffmpeg) and stay.
-
-## Commands and machine limits
-
-    tools/measure.sh 5            all eight, one at a time     tools/m2_strip.sh selftest, tools/measure.sh selftest
-    tools/m1_window.sh m2_strip.sh m3_scrub.sh m4_export.sh m_idle.sh m_size_mem.sh m9_session.sh
-
-Machine: `nproc` = 6 as run (affinity cpus 0-2,6-8 of 12 threads, 6 cores), `nice -n 19` for everything, kernel
-7.0.0-44-generic, ffmpeg 6.1.1, clang 18.1.3, X11 on the owner's desktop (DISPLAY=:1) with an NVIDIA Vulkan
-driver; not a quiet or dedicated box, so the spread is real. Whole-ms clocks. Tiny 3 s 320x180 clips only: strip,
-scrub and export times will grow with larger files. Linux X11 only.
+Machine: kernel 7.0.0-44-generic, clang 18.1.3, ffmpeg 6.1.1, NVIDIA Vulkan driver, not a dedicated box, so the spread
+is real. Linux X11 only.
