@@ -5,7 +5,7 @@ fn view_grid(s: AppState, mut v: ui.View<Msg>, img: ui.ImageId, still: ui.ImageI
     let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: GUT, pad: ui.Insets.all(GUT) }
     v.col("grid", box) { mut v =>
         v.row("panels", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(ROW_H), gap: GUT }) { mut v =>
-            view_details(s.clone(), img, still, mut v)
+            view_details(s.clone(), mut v)
             view_player(s.clone(), still, mut v)
             view_export_panel(s.clone(), mut v)
         }

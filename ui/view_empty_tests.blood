@@ -21,6 +21,6 @@ test "ui_clip_ruler_ends_at_the_duration" {
 }
 
 test "ui_handles_stay_inside_the_clip" {
-    assert in_vis_x(0.0) == TRACK_X && in_vis_x(500.0) == TRACK_X + 490.0 && in_vis_x(4.0) == TRACK_X
+    assert in_vis_x(0.0) == TRACK_X && in_vis_x(500.0) == TRACK_X + 500.0 - HANDLE_W && in_vis_x(4.0) == TRACK_X
     assert out_vis_x(TRACK_W) == TRACK_X + TRACK_W - HANDLE_W && out_vis_x(500.0) == TRACK_X + 500.0
 }

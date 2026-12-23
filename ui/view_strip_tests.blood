@@ -39,8 +39,8 @@ test "ui_strip_placeholder_draws" {
     assert !id.is_none()
     let data = StripImg { w: 1140, h: 64, bytes: [] }
     let ready = drawn_img(strip_state(StripState.Ready(data.clone())), id)
-    // the strip and the details thumbnail are two images; the skeleton tiles are gone
-    assert ready.decl.images.len() == 2 && tiles(ready, 1140.0, 64.0) == 1 && tiles(ready, 114.0, 64.0) == 0
+    // the strip is the one image (Details no longer repeats a thumbnail); the skeleton tiles are gone
+    assert ready.decl.images.len() == 1 && tiles(ready, 1140.0, 64.0) == 1 && tiles(ready, 114.0, 64.0) == 0
     // the image is queued but not uploaded yet: still the skeleton, never a blank strip
     let wait = drawn_img(strip_state(StripState.Ready(data)), ui.ImageId.none())
     assert tiles(wait, 114.0, 64.0) == n && wait.decl.images.len() == 0

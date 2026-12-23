@@ -6,55 +6,61 @@ fn fmt_fps(n: u32, d: u32) -> str {
     if t % 10 == 0 { "${t / 10}" } else { "${t / 10}.${t % 10}" }
 }
 
-fn info_row(key: str, label: str, value: str, mut v: ui.View<Msg>) {
+pub struct InfoRow { pub key: str, pub label: str, pub value: str }
+
+fn row_of(key: str, label: str, value: str) -> InfoRow { InfoRow { key: key.clone(), label: label.clone(), value: value.clone() } }
+
+/// The label/value rows of a clip (pure): Duration (HH:MM:SS:FF at the clip fps), Resolution, Frame rate, Video codec,
+/// Size, Audio, Location (its folder, `~` for home, at most 18 characters). No clip: dashes.
+pub fn info_rows_of(clip: Option<Clip>, home: str) -> Vec<InfoRow> {
+    let none = ["d_dur", "d_res", "d_fps", "d_cod", "d_size", "d_aud", "d_loc"]
+    let names = ["Duration", "Resolution", "Frame rate", "Video", "Size", "Audio", "Location"]
+    let rows: Vec<InfoRow> = []
+    match clip {
+        .Some(c) => {
+            let fps = if c.fps_num > 0 && c.fps_den > 0 { "${fmt_fps(c.fps_num, c.fps_den)} fps" } else { "-" }
+            let vals = [fmt_tc(c.duration_ms, c.fps_num, c.fps_den), "${c.width} x ${c.height}", fps,
+                if c.vcodec.len() > 0 { cut_mid(sanitize_text(c.vcodec.clone(), 40), 12) } else { "-" }, fmt_size(c.size),
+                if c.has_audio { "Yes" } else { "None" }, show_dir(dir_of(c.path.clone()), home, 18)]
+            for i in 0..7 { rows.push(row_of(none[i], names[i], vals[i].clone())) }
+        }
+        .None => { for i in 0..7 { rows.push(row_of(none[i], names[i], "-")) } }
+    }
+    rows
+}
+
+fn info_row(r: InfoRow, mut v: ui.View<Msg>) {
     let q = text_style(mut v, T12, ui.FACE_MEDIUM, c_quiet())
     let n = text_style(mut v, T13, ui.FACE_TABULAR_MONO, c_text())
     let rule = v.style(ui.Style { bg: .Some(c_border()) })
-    v.col("${key}_r", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(28.0) }) { mut v =>
-        v.rect("${key}_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: rule })
-        v.row(key, ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(27.0), align: ui.Align.Center }) { mut v =>
-            v.label_styled(label, q)
+    v.col("${r.key}_r", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(32.0) }) { mut v =>
+        v.rect("${r.key}_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: rule })
+        v.row(r.key.clone(), ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(31.0), align: ui.Align.Center }) { mut v =>
+            v.label_styled(r.label.clone(), q)
             v.space()
-            v.label_styled(value, n)
+            v.label_styled(r.value.clone(), n)
         }
     }
 }
 
-/// Label/value rows: Duration (HH:MM:SS:FF at the clip fps), Resolution, Frame rate, Size, Audio. No clip: dashes.
 fn info_rows(s: AppState, mut v: ui.View<Msg>) {
-    match s.open.clip.clone() {
-        .Some(c) => {
-            let fps = if c.fps_num > 0 && c.fps_den > 0 { "${fmt_fps(c.fps_num, c.fps_den)} fps" } else { "-" }
-            info_row("d_dur", "Duration", fmt_tc(c.duration_ms, c.fps_num, c.fps_den), mut v)
-            info_row("d_res", "Resolution", "${c.width} x ${c.height}", mut v)
-            info_row("d_fps", "Frame rate", fps, mut v)
-            info_row("d_size", "Size", fmt_size(c.size), mut v)
-            info_row("d_aud", "Audio", if c.has_audio { "Yes" } else { "None" }, mut v)
-        }
-        .None => {
-            info_row("d_dur", "Duration", "-", mut v)
-            info_row("d_res", "Resolution", "-", mut v)
-            info_row("d_fps", "Frame rate", "-", mut v)
-            info_row("d_size", "Size", "-", mut v)
-            info_row("d_aud", "Audio", "-", mut v)
-        }
-    }
+    let rows = info_rows_of(s.open.clip.clone(), s.home.clone())
+    for i in 0..rows.len() { info_row(rows[i].clone(), mut v) }
 }
 
-fn details_body(s: AppState, strip: ui.ImageId, still: ui.ImageId, mut v: ui.View<Msg>) {
-    let name = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_text())
+fn details_body(s: AppState, mut v: ui.View<Msg>) {
+    let name = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
     let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S8, pad: ui.Insets { left: S12, right: S12, top: S12 } }
     v.col("details_in", box) { mut v =>
-        thumb_card(s.clone(), strip, still, mut v)
         match s.open.clip.clone() {
-            .Some(c) => user_name(mut v, file_base(c.path.clone()), 210, name)
+            .Some(c) => user_name(mut v, file_base(c.path.clone()), 190, name)
             .None => v.label_styled(if s.open.phase == Phase.Probing { "Reading clip" } else { "No clip" }, name)
         }
         v.col("rows", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug }) { mut v => info_rows(s, mut v) }
     }
 }
 
-/// Details panel (4,44 240x408): the clip card, its name, then the label/value rows.
-pub fn view_details(s: AppState, strip: ui.ImageId, still: ui.ImageId, mut v: ui.View<Msg>) {
-    panel_titled(mut v, "details", "Details", "", SIDE_W, ROW_H, |mut v| { details_body(s, strip, still, mut v) })
+/// Details panel (4,44 240 wide): the clip name, then the aligned label/value rows. No thumbnail: the Player is the picture.
+pub fn view_details(s: AppState, mut v: ui.View<Msg>) {
+    panel_titled(mut v, "details", "Details", "", SIDE_W, ROW_H, |mut v| { details_body(s, mut v) })
 }

@@ -74,5 +74,5 @@ pub fn clears_ring(m: Msg) -> bool {
 }
 
 pub fn with_ring(move s: AppState, f: FocusState) -> AppState {
-    AppState { open: s.open, strip: s.strip, trim: s.trim, export: s.export, focus: f.clone() }
+    AppState { open: s.open, strip: s.strip, trim: s.trim, export: s.export, focus: f.clone(), home: s.home }
 }

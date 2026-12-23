@@ -14,11 +14,11 @@ fn count_open(v: ui.View<Msg>) -> u64 {
 test "ui_focus_ring_one_per_target" {
     // no ring until Tab: no 2 px outline node of any ring size
     let none = drawn(trimmed())
-    assert tiles(none, 18.0, 80.0) == 0 && tiles(none, TRACK_W + 8.0, 88.0) == 0 && tiles(none, 116.0, 36.0) == 0
+    assert tiles(none, HANDLE_W + 8.0, 80.0) == 0 && tiles(none, TRACK_W + 8.0, 88.0) == 0 && tiles(none, 116.0, 36.0) == 0
     // offset 2 plus the 2 px stroke is 4 px each side of the control
     assert RING_W == 2.0 && RING_OFFSET == 2.0 && c_focus().a == 1.0
-    assert tiles(drawn(ringed_state(trimmed(), Ring.In)), 18.0, 80.0) == 1
-    assert tiles(drawn(ringed_state(trimmed(), Ring.Out)), 18.0, 80.0) == 1
+    assert tiles(drawn(ringed_state(trimmed(), Ring.In)), HANDLE_W + 8.0, 80.0) == 1
+    assert tiles(drawn(ringed_state(trimmed(), Ring.Out)), HANDLE_W + 8.0, 80.0) == 1
     assert tiles(drawn(ringed_state(trimmed(), Ring.Strip)), TRACK_W + 8.0, 88.0) == 1
     assert tiles(drawn(ringed_state(trimmed(), Ring.Action)), 116.0, 36.0) == 1  // header Export 108x28
     assert tiles(drawn(ringed_state(trimmed(), Ring.Open)), 76.0, 36.0) == 1  // Open 68x28

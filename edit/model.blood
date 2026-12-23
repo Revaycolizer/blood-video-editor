@@ -7,6 +7,8 @@ pub struct AppState {
     pub trim: TrimState,
     pub export: ExportState,
     pub focus: FocusState,
+    /// `$HOME`, read once in main: the views write it as `~` (empty: paths are shown as they are).
+    pub home: str,
 }
 
 pub enum Msg {
@@ -21,7 +23,7 @@ pub enum Msg {
 pub fn AppState.new() -> AppState {
     AppState {
         open: OpenState.new(), strip: StripState.Idle, trim: TrimState.new(),
-        export: ExportState.Idle, focus: FocusState.new(),
+        export: ExportState.Idle, focus: FocusState.new(), home: "",
     }
 }
 

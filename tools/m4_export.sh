@@ -1,10 +1,10 @@
 #!/bin/bash
 # M4 export time (copy vs re-encode) and M5 output duration (ffprobe). UI-SAFE: windows only via tools/win_safe.sh.
-# Usage: DISPLAY=:1 bash tools/m4_export.sh [RUNS=5]       selftest: bash tools/m4_export.sh selftest
+# Usage: DISPLAY=:1 bash tools/m4_export.sh [RUNS=5]  (M4_REAL=1 adds, only skips tiny: real.mp4 cases)  selftest: bash tools/m4_export.sh selftest
 # Per run: launch BIN, wait `strip_ms=`, drag In and Out, click Export, wait `export_ms=`, ffprobe the output, delete it.
 # Other scripts source this file for drive_export / wait_export (main only runs when executed).
 D="$(cd "$(dirname "$0")" && pwd)"; . "$D/win_safe.sh"; . "$D/m_common.sh"
-EXPORT_X=1054; EXPORT_Y=20; CANCEL_X=996; CANCEL_Y=423   # window 1120x680: header Export centre; Cancel in the Export panel (d1 shell)
+EXPORT_X=1054; EXPORT_Y=20; CANCEL_X=996; CANCEL_Y=377   # window 1120x680: header Export centre; Cancel in the Export panel (d1 shell)
 BIN="${BIN:-$TMPDIR/bve}"; W="$TMPDIR/w4"
 
 # wait_for FILE REGEX SECONDS: prints the first matching line's value after `=`, empty on timeout
@@ -20,7 +20,7 @@ drive_export() {
   : > "$err"
   win_start bash -c 'exec env BVE_OPEN="$1" BVE_TIMING=1 "$0" 2>"$2"' "$BIN" "$clip" "$err" || return 1
   wait_for "$err" strip_ms 20 >/dev/null || { echo "no strip_ms" >&2; return 1; }
-  y=564; xi=$((68 + (in * 1040 + dur - 1) / dur)); xo=$((68 + out * 1040 / dur))   # handle row y; the track is window x 68 to 1108
+  y=${HANDLE_Y:-512}; xi=$((68 + (in * 1040 + dur - 1) / dur)); xo=$((68 + out * 1040 / dur))   # handle row y; the track is window x 68 to 1108
   win_move 72 "$y"; sleep 0.3; win_move 68 "$y"; sleep 0.3
   [ "$in" -gt 0 ] && { win_drag 68 "$y" "$xi" "$y" 10; sleep 0.8; }
   [ "$out" -lt "$dur" ] && { win_move 1104 "$y"; sleep 0.3; win_drag 1104 "$y" $((xo - 4)) "$y" 10; sleep 1.0; }
@@ -45,12 +45,12 @@ m4_selftest() {
   rm -f "$f"
 }
 
-m4_case() { # NAME CLIP IN OUT RUNS: one block of runs on a copy of the clip in $W
-  local name=$1 clip=$2 in=$3 out=$4 n=$5 i ms mode d ext exts="" err="$TMPDIR/m4_err.txt" src="$W/$2" o="$W/${2%.mp4}-trim.mp4" times="" sum
+m4_case() { # NAME CLIP IN OUT RUNS [CLIP_MS=3000]: one block of runs on a copy of the clip in $W
+  local name=$1 clip=$2 in=$3 out=$4 n=$5 i ms mode d ext exts="" err="$TMPDIR/m4_err.txt" src="$W/$2" o="$W/${2%.mp4}-trim.mp4" times="" sum cms=${6:-3000}
   sum=$(sha256sum "$src" | cut -d' ' -f1)
   for i in $(seq 1 "$n"); do
     rm -f "$W"/*-trim*.mp4 "$W"/*.part
-    drive_export "$src" "$in" "$out" 3000 "$err" || { win_close; echo "run $i drive failed"; continue; }
+    drive_export "$src" "$in" "$out" "$cms" "$err" || { win_close; echo "run $i drive failed"; continue; }
     ext=$(wait_file "$o" "$T_CLICK"); v=$(wait_for "$err" export_ms 30); win_close
     ms=${v%% *}; mode=${v#* }; d=$(dur_ms "$o" 2>/dev/null)
     echo "$name run $i: export_ms=$ms $mode ext_ms=${ext:-none} output=${d:-none} ms span=$((out - in)) ms"; [ -n "$ext" ] && exts="$exts$ext"$'\n'
@@ -64,7 +64,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
   [ "$1" = selftest ] && { m4_selftest; exit $?; }
   N="${1:-5}"; need_n "$N" || exit 2; need_bin "$BIN" || exit 2
   mkdir -p "$W"; cp "$TMPDIR/g15.mp4" "$TMPDIR/t.mp4" "$W/"
-  m4_case copy g15.mp4 1000 2000 "$N"
-  m4_case reencode t.mp4 500 2500 "$N"
+  [ "$M4_REAL" = only ] || { m4_case copy g15.mp4 1000 2000 "$N"; m4_case reencode t.mp4 500 2500 "$N"; }
+  [ -n "$M4_REAL" ] && { cp "$TMPDIR/real.mp4" "$W/"; m4_case real-copy real.mp4 0 6000 "$N" 12000; m4_case real-reenc real.mp4 3000 9000 "$N" 12000; }
   echo "left: [$(pgrep -x bve | tr '\n' ' ')]"
 fi

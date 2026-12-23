@@ -30,11 +30,11 @@ fn mark_count(v: ui.View<Msg>, want: TrimMsg) -> u64 {
 
 test "ui_handles_draw" {
     let v = drawn(trimmed())
-    // two handle visuals 10x72 (mockup); their hit nodes are 28 wide and as high
-    assert tiles(v, 10.0, 72.0) == 2 && tiles(v, 28.0, 72.0) >= 2 && HIT_W >= 28.0
-    // scrim (mockup .68, .92 in linear light) and the 2 px accent lines are canvas triangles; the playhead is a 3 px line
+    // two handle visuals HANDLE_W x SEL_H (slim brackets); their hit nodes stay 28 wide and as high
+    assert tiles(v, HANDLE_W, SEL_H) == 2 && tiles(v, 28.0, 72.0) >= 2 && HIT_W >= 28.0 && HANDLE_W <= 8.0
+    // scrim (mockup .68, .92 in linear light) and the 2 px accent lines are canvas triangles; the playhead is a 2 px line
     assert scrim_ink().a == 0.92 && v.decl.tris.len() >= 9
-    assert tiles(v, 3.0, 102.0) == 1
+    assert tiles(v, PH_LIT, LINE_H) == 1 && PH_LIT <= 2.0
     // keyboard: left/right, shift left/right, home/end on In, Out and the strip, I and O, Tab, Shift+Tab
     assert v.decl.keys.len() == 22
     assert mark_count(v.clone(), TrimMsg.MarkIn) == 1 && mark_count(v.clone(), TrimMsg.MarkOut) == 1

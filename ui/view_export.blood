@@ -51,13 +51,12 @@ fn running_block(s: AppState, r: ExportRun, mut v: ui.View<Msg>) {
 /// "Export failed: <reason>": the reason without the "ffmpeg exit N:" code when ffmpeg said why (`export_reason`).
 fn failed_line(why: str) -> str { "Export failed: ${export_reason(why)}" }
 
-fn done_block(path: str, note: str, mut v: ui.View<Msg>) {
+/// Done: the bar, "Saved" (name and folder are the Output block above), the note, Show in folder.
+fn done_block(note: str, mut v: ui.View<Msg>) {
     let good = text_style(mut v, T13, ui.FACE_SEMIBOLD, c_ok())
-    let mono = text_style(mut v, T11, ui.FACE_TABULAR_MONO, c_text())
     let quiet = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
     export_bar(100, c_ok(), mut v)
-    v.label_styled("Saved to", good)
-    user_label(mut v, short_path(path.clone(), 30), mono)
+    v.label_styled("Saved", good)
     if note != "" { lines_of("dn", note, LINE11, 3, quiet, mut v) }
     ghost_sized("export_reveal", "Show in folder", Msg.Export(ExportMsg.Reveal), ui.Sizing.fixed(BAR_W), mut v)
 }
@@ -81,7 +80,7 @@ pub fn view_export(s: AppState, mut v: ui.View<Msg>) {
     match s.export.clone() {
         .Idle => ready_block(s, mut v)
         .Exporting(r) => running_block(s, r, mut v)
-        .Done(path, note) => done_block(path, note, mut v)
+        .Done(_, note) => done_block(note, mut v)
         .Failed(why, pct) => failed_block(s, why, pct, mut v)
     }
 }

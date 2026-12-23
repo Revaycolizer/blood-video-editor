@@ -1,28 +1,30 @@
 namespace blood_video_editor
 
-const HEAD_W: f32 = 13.0
-const HEAD_HT: f32 = 10.0
+pub const HEAD_W: f32 = 11.0
+const HEAD_HT: f32 = 8.0
 /// The line runs from the head's foot to the selection's bottom edge.
-const LINE_H: f32 = SEL_Y + SEL_H - RULER_Y - HEAD_HT
+pub const LINE_H: f32 = SEL_Y + SEL_H - RULER_Y - HEAD_HT
 
 fn head(mut c: ui.canvas.Ctx) {
-    let ink = ui.Color.from_rgb(0xf4f7fbu32, 1.0)
+    let ink = c_text()
     c.tri_solid(ui.canvas.Pt.new(0.0, 0.0), ui.canvas.Pt.new(HEAD_W, 0.0), ui.canvas.Pt.new(HEAD_W / 2.0, HEAD_HT), ink, 0u32)
 }
 
+pub const PH_LIT: f32 = 2.0
+
 fn line(mut v: ui.View<Msg>) {
-    let edge = v.style(ui.Style { bg: .Some(c_sunken()) })
-    let lit = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0xf4f7fbu32, 1.0)) })
-    v.stack("ph_line", ui.Box { w: ui.Sizing.fixed(5.0), h: ui.Sizing.fixed(LINE_H) }) { mut v =>
-        v.rect("ph_edge", ui.Box { w: ui.Sizing.fixed(5.0), h: ui.Sizing.fixed(LINE_H), style: edge })
+    let edge = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x080b0fu32, 0.7)) })
+    let lit = v.style(ui.Style { bg: .Some(c_text()) })
+    v.stack("ph_line", ui.Box { w: ui.Sizing.fixed(PH_LIT + 2.0), h: ui.Sizing.fixed(LINE_H) }) { mut v =>
+        v.rect("ph_edge", ui.Box { w: ui.Sizing.fixed(PH_LIT + 2.0), h: ui.Sizing.fixed(LINE_H), style: edge })
         v.col("ph_in", ui.Box { pad: ui.Insets { left: 1.0 } }) { mut v =>
-            v.rect("ph_lit", ui.Box { w: ui.Sizing.fixed(3.0), h: ui.Sizing.fixed(LINE_H), style: lit })
+            v.rect("ph_lit", ui.Box { w: ui.Sizing.fixed(PH_LIT), h: ui.Sizing.fixed(LINE_H), style: lit })
         }
     }
 }
 
-/// Playhead (mockup): 3 px #f4f7fb line with 1 px dark edges, a 13x10 triangular head in the ruler, white and not
-/// the accent. It sits at the scrub `want_ms`, so it follows the pointer exactly.
+/// Playhead: a 2 px line in the light neutral text grey (#dee2e7) with 1 px dark edges, and a small 11x8 triangular
+/// head in the ruler, never the accent. It sits at the scrub `want_ms`, so it follows the pointer exactly.
 pub fn view_playhead(s: AppState, mut v: ui.View<Msg>) {
     if s.trim.trim.is_none() { return }
     let cx = TRACK_X + x_of(s.trim.scrub.want_ms, s.trim.dur)

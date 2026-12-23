@@ -16,7 +16,7 @@ pub const BAND_H: f32 = 16.0
 pub const STRIP_Y: f32 = 47.0
 pub const SEL_Y: f32 = 43.0
 pub const SEL_H: f32 = 72.0
-pub const HANDLE_W: f32 = 10.0
+pub const HANDLE_W: f32 = 6.0
 pub const HIT_W: f32 = 28.0
 /// Two handles stay one hit width apart, so their hit nodes never overlap.
 pub const GAP_PX: f32 = 28.0

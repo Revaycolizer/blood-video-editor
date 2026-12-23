@@ -9,7 +9,8 @@ _win_top() {
   [ -n "$WIN_ID" ] || return 2
   win_geom || return 2
   [ "$(_win_state "$WIN_ID")" = IsViewable ] || { echo "win_top: own window not viewable, refused" >&2; return 2; }
-  DISPLAY="$WIN_DISPLAY" xdotool windowraise "$WIN_ID" 2>/dev/null; sleep 0.15
+  # own id only: raise, then activate (a plain raise is ignored by the WM while another app holds the focus)
+  DISPLAY="$WIN_DISPLAY" xdotool windowraise "$WIN_ID" 2>/dev/null; DISPLAY="$WIN_DISPLAY" xdotool windowactivate "$WIN_ID" 2>/dev/null; sleep 0.25
   local ids id seen=0 me=$((WIN_ID)) o ox oy ow oh
   ids=$(DISPLAY="$WIN_DISPLAY" xprop -root _NET_CLIENT_LIST_STACKING 2>/dev/null | sed -n 's/.*# //p' | tr -d ',')
   for id in $ids; do

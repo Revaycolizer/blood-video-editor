@@ -30,23 +30,37 @@ fn rule(mut v: ui.View<Msg>) {
     v.rect("ex_rule", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(1.0), style: st })
 }
 
-fn export_body(s: AppState, mut v: ui.View<Msg>) {
-    let (name, dir) = match s.open.clip.clone() {
-        .Some(c) => (fit_name(sanitize_text(file_base(out_candidate(c.path.clone(), 1)), 400), 180), mid_path(dir_of(c.path.clone()), 28))
-        .None => ("-", "-")
+/// The file the engine writes (a done export: the real, possibly numbered, path): its NAME prominent, the folder a
+/// quiet, shortened line (`~/Videos/...`). The full path is the "Show in folder" action, not text.
+fn output_block(s: AppState, mut v: ui.View<Msg>) {
+    let q = text_style(mut v, T11, ui.FACE_MEDIUM, c_quiet())
+    let big = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_text())
+    let dim = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
+    let path = match s.export.clone() {
+        .Done(p, _) => p
+        _ => match s.open.clip.clone() { .Some(c) => out_candidate(c.path.clone(), 1), .None => "" }
     }
+    v.col("out", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S4 }) { mut v =>
+        v.label_styled("Output", q)
+        if path.len() == 0 { v.label_styled("-", big) } else {
+            v.label_styled(fit_name(sanitize_text(file_base(path.clone()), 400), 190), big)
+            v.label_styled(sanitize_text(show_dir(dir_of(path), s.home.clone(), 30), 120), dim)
+        }
+    }
+}
+
+fn export_body(s: AppState, mut v: ui.View<Msg>) {
     v.col("export_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S12, pad: ui.Insets.all(S12) }) { mut v =>
+        output_block(s.clone(), mut v)
         format_row(mut v)
-        labelled_field(mut v, "fname", "File name", name)
-        labelled_field(mut v, "fdir", "Save to", dir)
         range_row(s.clone(), mut v)
         rule(mut v)
         v.col("status", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: S8 }) { mut v => view_export(s, mut v) }
     }
 }
 
-/// Export panel (876,44 240x408). The file name and folder are the names the engine will use (`-trim` beside the
-/// source; a taken name becomes `-trim-2` at export time, and Done shows the real path).
+/// Export panel (876,44 240 wide). The output is the name the engine will use (`-trim` beside the source; a taken
+/// name becomes `-trim-2` at export time, and Done shows the real one).
 pub fn view_export_panel(s: AppState, mut v: ui.View<Msg>) {
     panel_titled(mut v, "export_p", "Export", "", SIDE_W, ROW_H, |mut v| { export_body(s, mut v) })
 }

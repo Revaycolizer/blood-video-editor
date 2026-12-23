@@ -26,8 +26,8 @@ test "ui_details_and_preview_share_the_still" {
     view_main_still(trimmed(), mut v, ui.Theme.dark(), ui.ImageId.none(), id)
     v.finish_build()
     let t = all_text(v)
-    // the preview and the thumbnail card (no strip yet: it shows the still too)
-    assert v.decl.images.len() == 2 && t.contains("320 x 180") && t.contains("15 fps") && t.contains("a.mp4")
+    // the preview only: Details repeats no thumbnail of the still
+    assert v.decl.images.len() == 1 && t.contains("320 x 180") && t.contains("15 fps") && t.contains("a.mp4")
 }
 
 fn press(w: Which, x: f32) -> Option<Msg> {

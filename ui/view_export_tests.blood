@@ -35,8 +35,8 @@ test "ui_export_panel_ready" {
     let idle = drawn(trimmed())
     let t = all_text(idle)
     assert tiles(idle, 108.0, 28.0) == 1 && tiles(idle, BAR_W, BAR_H) == 0 && count_msgs(idle, 1) == 1
-    assert t.contains("Format") && t.contains("MP4 (H.264)") && t.contains("File name") && t.contains("a-trim.mp4")
-    assert t.contains("Save to") && t.contains("/v") && t.contains("Range") && t.contains("00:00:00:00 - 00:00:03:00")
+    assert t.contains("Format") && t.contains("MP4 (H.264)") && t.contains("Output") && t.contains("a-trim.mp4")
+    assert t.contains("/v") && !t.contains("File name") && !t.contains("Save to") && t.contains("Range") && t.contains("00:00:00:00 - 00:00:03:00")
     assert t.contains("Ready") && t.contains("3.0 s selected")
     // nothing out of scope: no transport, no Set In/Out, no zoom, no Format dropdown
     assert !t.contains("Set In") && !t.contains("Set Out") && !t.contains("Zoom") && !t.contains("Pause") && !t.contains("Step")
@@ -54,7 +54,12 @@ test "ui_export_panel_exporting" {
 
 test "ui_export_panel_done_and_failed" {
     let done = drawn(with_export(ExportState.Done("/v/a-trim.mp4", "")))
-    assert all_text(done).contains("Saved to") && all_text(done).contains("/v/a-trim.mp4") && all_text(done).contains("Show in folder")
+    // the name and the folder sit in the Output block; the full path is not text (it is the Show in folder action)
+    assert all_text(done).contains("Saved") && all_text(done).contains("a-trim.mp4") && all_text(done).contains("Show in folder")
+    assert !all_text(done).contains("/v/a-trim.mp4")
+    // home is written ~: the folder line of an export under $HOME
+    let home = drawn(AppState { home: "/v", ..with_export(ExportState.Done("/v/clips/a-trim-2.mp4", "")) })
+    assert all_text(home).contains("a-trim-2.mp4") && all_text(home).contains("~/clips")
     assert tiles(done, BAR_W, BAR_H) == 2 && count_msgs(done, 4) == 1  // track and the full fill
     // failed: glyph, reason, Retry (starts again) and Dismiss; the bar stays at the progress reached
     let bad = drawn(with_export(ExportState.Failed("export failed: ffmpeg exit 1", 30)))

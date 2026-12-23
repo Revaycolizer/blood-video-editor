@@ -1,7 +1,7 @@
 namespace blood_video_editor
 
 fn player_body(s: AppState, still: ui.ImageId, mut v: ui.View<Msg>) {
-    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: S12, right: S12, top: 5.0 } }
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, align: ui.Align.Center, pad: ui.Insets { left: S12, right: S12, top: 5.0 } }
     v.col("player_in", box) { mut v =>
         view_well(s.clone(), still, mut v)
         view_time_row(s, mut v)

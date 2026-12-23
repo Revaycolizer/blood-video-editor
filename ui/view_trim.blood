@@ -36,6 +36,18 @@ pub fn view_trim(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
 fn timeline_body(s: AppState, img: ui.ImageId, mut v: ui.View<Msg>) {
     v.col("trim_in", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill }) { mut v =>
         zone(s.clone(), img, mut v)
+        spare_lane(mut v)
         view_labels(s, mut v)
+    }
+}
+
+/// The height the Player does not need goes to the timeline: an empty track lane under the clip (header and track,
+/// the same #0f1216 as the V1 lane), like the empty track area of Resolve and Premiere. It holds nothing.
+fn spare_lane(mut v: ui.View<Msg>) {
+    let lane = v.style(ui.Style { bg: .Some(c_lane()) })
+    let head = v.style(ui.Style { bg: .Some(c_lane()), radius: R4 })
+    v.row("spare", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S8, pad: ui.Insets { left: 4.0, right: 8.0, bottom: S8 } }) { mut v =>
+        v.rect("spare_h", ui.Box { w: ui.Sizing.fixed(56.0), h: ui.Sizing.Fill, style: head })
+        v.rect("spare_t", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, style: lane })
     }
 }

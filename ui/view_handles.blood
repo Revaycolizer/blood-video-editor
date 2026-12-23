@@ -1,22 +1,22 @@
 namespace blood_video_editor
 
-// Trim handles (mockup): 10x72 accent brackets with a grip, In just left of the In edge, Out just right of the Out
+// Trim handles: slim HANDLE_W x 72 accent brackets with a grip, In just left of the In edge, Out just right of the Out
 // edge, each under a transparent 28x72 hit node centred on its edge, so the pointer maths is the edge's.
 
 fn grip(mut v: ui.View<Msg>) {
     let g = v.style(ui.Style { bg: .Some(ui.Color.from_rgb(0x080b0fu32, 0.6)) })
-    v.col("grip", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, justify: ui.Justify.Center, pad: ui.Insets { left: 4.0 } }) { mut v =>
-        v.rect("grip_bar", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(16.0), style: g })
+    v.col("grip", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, justify: ui.Justify.Center, pad: ui.Insets { left: 2.0 } }) { mut v =>
+        v.rect("grip_bar", ui.Box { w: ui.Sizing.fixed(2.0), h: ui.Sizing.fixed(14.0), style: g })
     }
 }
 
 /// The bracket: a radius 4 bar, its inner half squared by a plain rect (the kit has no per-corner radius).
 fn bracket(key: str, sq_right: bool, a: f32, mut v: ui.View<Msg>) {
-    let vis = v.style(ui.Style { bg: .Some(accent_a(a)), radius: R4 })
+    let vis = v.style(ui.Style { bg: .Some(accent_a(a)), radius: R3 })
     let flat = v.style(ui.Style { bg: .Some(accent_a(a)) })
     v.stack("${key}_vis", ui.Box { w: ui.Sizing.fixed(HANDLE_W), h: ui.Sizing.fixed(SEL_H), style: vis }) { mut v =>
-        v.col("${key}_sq", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: if sq_right { 5.0 } else { 0.0 } } }) { mut v =>
-            v.rect("${key}_sqr", ui.Box { w: ui.Sizing.fixed(5.0), h: ui.Sizing.Fill, style: flat })
+        v.col("${key}_sq", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, pad: ui.Insets { left: if sq_right { 3.0 } else { 0.0 } } }) { mut v =>
+            v.rect("${key}_sqr", ui.Box { w: ui.Sizing.fixed(3.0), h: ui.Sizing.Fill, style: flat })
         }
         grip(mut v)
     }
