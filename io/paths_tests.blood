@@ -1,0 +1,17 @@
+namespace blood_video_editor
+
+test "cache_dir_uses_given_base" {
+    let base = "/scratch/cache"
+    let d = cache_dir(base)
+    assert d.starts_with(base)
+    assert d.ends_with("/blood-video-editor")
+    assert d == "/scratch/cache/blood-video-editor"
+    // default_cache_base reads the environment: XDG first, then HOME/.cache
+    provide { std.sys.Env.Test } {
+        std.sys.Env.Test.set("XDG_CACHE_HOME", "/xdg")
+        assert default_cache_base() == "/xdg"
+        std.sys.Env.Test.unset("XDG_CACHE_HOME")
+        std.sys.Env.Test.set("HOME", "/h")
+        assert default_cache_base() == "/h/.cache"
+    }
+}

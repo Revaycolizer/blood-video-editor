@@ -1,0 +1,36 @@
+namespace blood_video_editor
+
+// Every failure the app can show in its status line (spec section 7).
+pub enum AppError {
+    ZenityMissing,
+    DialogFailed,
+    CannotRead,
+    NoVideoTrack,
+    BadDuration,
+    ProbeSpawn,
+    FfmpegMissing,
+    StripFailed,
+    CacheUnwritable,
+    FrameFailed,
+    ExportFailed(str),
+    DiskFull,
+    Cancelled,
+}
+
+pub fn user_text(e: AppError) -> str {
+    match e {
+        .ZenityMissing => "file dialog needs zenity: install it"
+        .DialogFailed => "file dialog failed"
+        .CannotRead => "cannot read file"
+        .NoVideoTrack => "no video track"
+        .BadDuration => "unreadable duration"
+        .ProbeSpawn => "cannot start ffprobe"
+        .FfmpegMissing => "ffmpeg is missing: install it"
+        .StripFailed => "no thumbnails"
+        .CacheUnwritable => "thumbnail cache not writable"
+        .FrameFailed => "preview failed"
+        .ExportFailed(why) => "export failed: ${why}"
+        .DiskFull => "disk full"
+        .Cancelled => "export cancelled"
+    }
+}

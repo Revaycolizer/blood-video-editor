@@ -1,0 +1,67 @@
+namespace blood_video_editor
+
+pub struct Clip {
+    pub path: str,
+    pub size: u64,
+    pub mtime: i64,
+    pub duration_ms: u64,
+    pub width: u32,
+    pub height: u32,
+    pub fps_num: u32,
+    pub fps_den: u32,
+    pub has_audio: bool,
+    pub vcodec: str,
+}
+
+/// Seconds string to integer ms, rounded; zero, negative, NaN, missing are all BadDuration.
+fn duration_ms(secs: str) -> u64 fails { AppError } {
+    let d = try { std.num.parse_f64(secs)? } catch { std.Malformed { .. } => fail AppError.BadDuration }
+    if !(d > 0.0) || d > 1.0e12 { fail AppError.BadDuration }
+    let ms = (d * 1000.0 + 0.5).to_u64()
+    if ms == 0 { fail AppError.BadDuration }
+    ms
+}
+
+/// `15/1` -> (15, 1); anything else -> (0, 1).
+fn parse_rate(r: str) -> (u32, u32) {
+    let at = try { r.find("/")? } catch { std.NotFound { .. } => return (0, 1) }
+    let n = try { std.num.parse_u64(r[0..at])? } catch { _ => return (0, 1) }
+    let d = try { std.num.parse_u64(r[at + 1..r.len()])? } catch { _ => return (0, 1) }
+    if d == 0 { (0, 1) } else { (n.to_u32(), d.to_u32()) }
+}
+
+fn text(c: std.json.Cursor, key: str) -> str {
+    try { c.str_or(key, "")? } catch { std.json.Bad { .. } => "" }
+}
+
+fn num(c: std.json.Cursor, key: str) -> u32 {
+    try { c.u64_or(key, 0)?.to_u32() } catch { std.json.Bad { .. } => 0 }
+}
+
+/// ffprobe json (see probe_argv) to a Clip. Bad json CannotRead; no video NoVideoTrack; bad duration BadDuration.
+pub fn parse_probe(json: str, path: str, size: u64, mtime: i64) -> Clip fails { AppError } {
+    let root = std.json.Cursor.new(json)
+    let streams = try { root.field("streams")? } catch { std.json.Bad { .. } => fail AppError.CannotRead }
+    let fmt = try { root.field("format")? } catch { std.json.Bad { .. } => fail AppError.CannotRead }
+    let has_audio = false
+    let video: Option<std.json.Cursor> = .None
+    let i: u64 = 0
+    while true {
+        let s = try { streams.index(i)? } catch { std.json.Bad { .. } => break }
+        let kind = text(s, "codec_type")
+        if kind == "audio" { has_audio = true }
+        if kind == "video" && video.is_none() { video = .Some(s) }
+        i = i + 1
+    }
+    let v = match video {
+        .Some(c) => c
+        .None => fail AppError.NoVideoTrack
+    }
+    let ms = duration_ms(text(fmt, "duration"))?
+    let rate = parse_rate(text(v, "r_frame_rate"))
+    Clip {
+        path: path.clone(), size, mtime, duration_ms: ms,
+        width: num(v, "width"), height: num(v, "height"),
+        fps_num: rate.0, fps_den: rate.1, has_audio, vcodec: text(v, "codec_name"),
+    }
+}

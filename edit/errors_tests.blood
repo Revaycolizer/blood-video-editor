@@ -1,0 +1,23 @@
+namespace blood_video_editor
+
+fn all_errors() -> Vec<AppError> {
+    [
+        .ZenityMissing, .DialogFailed, .CannotRead, .NoVideoTrack, .BadDuration,
+        .ProbeSpawn, .FfmpegMissing, .StripFailed, .CacheUnwritable, .FrameFailed,
+        .ExportFailed("exit 1"), .DiskFull, .Cancelled,
+    ]
+}
+
+test "errors_text_covers_every_variant" {
+    let all = all_errors()
+    assert all.len() == 13
+    for e in all {
+        let t = user_text(e)
+        assert t.len() > 0
+        assert !t.contains("/home")
+    }
+}
+
+test "errors_text_names_zenity" {
+    assert user_text(.ZenityMissing) == "file dialog needs zenity: install it"
+}
