@@ -7,7 +7,7 @@ pub struct RunOpts { pub exit_first: bool, pub timing: bool }
 /// slot's ui.Window (later uploads), and the Proc child table lives in `App`, closed on every exit path.
 /// Returns 0 on a clean exit, 2 when the window could not open.
 pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from {}
-    needs { ui.WindowHost, Dialog, Proc, std.sys.Clock, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
+    needs { ui.WindowHost, Dialog, Proc, Store, std.sys.Clock, std.sys.Env, std.sys.Fs, std.sys.Process, std.sys.Stdio } {
     let r = ui.app.Runner.open<ui.app.Main, Msg>()
     defer r.close()
     let a = move app
@@ -18,6 +18,15 @@ pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from
     let code = 0u8
     let frames: u64 = 0
     defer { if !clean { r.abort_turn() } }
+    // BVE_OPEN already ran `on` before this loop with a throwaway sink: arm its Tick here, for real.
+    let kick = r.begin_windowless_on()
+    App.kick(mut a, mut kick)
+    match move r.end_windowless_on(move kick) {
+        .Done => {}
+        .Draw { .. } => {}
+        .On { .. } => {}
+        .ShellChange { .. } => {}
+    }
     while !done && !r.should_exit() {
         clean = false
         r.sh.clear()
@@ -43,7 +52,8 @@ pub fn run_app(title: str, w: f32, h: f32, move app: App, o: RunOpts) -> u8 from
                     let leased = r.take_slot(slot)
                     if move leased is .Some(lw) {
                         defer r.restore_slot(slot, move lw)
-                        view_main(a.st, mut lw.session.scene.draft, ui.Theme.dark())
+                        Images.flush(mut a.lp.im, mut lw.sh)
+                        view_main(a.st, mut lw.session.scene.draft, ui.Theme.dark(), a.lp.im.id)
                     }
                     pump = r.after_draw()
                     frames = frames + 1

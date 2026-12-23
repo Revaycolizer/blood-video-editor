@@ -23,6 +23,7 @@ fn rgb(hex: u32) -> ui.Color { ui.Color.from_rgb(hex, 1.0) }
 pub fn c_bg() -> ui.Color { rgb(0x0b0e13u32) }
 pub fn c_base() -> ui.Color { rgb(0x0f1216u32) }
 pub fn c_raised() -> ui.Color { rgb(0x15191eu32) }
+pub fn c_sunken() -> ui.Color { rgb(0x080b0fu32) }
 pub fn c_border() -> ui.Color { rgb(0x232930u32) }
 pub fn c_text() -> ui.Color { rgb(0xdee2e7u32) }
 pub fn c_quiet() -> ui.Color { rgb(0x9a9fa6u32) }

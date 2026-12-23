@@ -7,14 +7,14 @@ fn probe_json() -> str {
 }
 
 /// One Tick through `on`; returns how many timers it armed.
-fn tick(mut a: App) -> u64 needs { Dialog, Proc, std.sys.Clock, std.sys.Fs } {
+fn tick(mut a: App) -> u64 needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     let cmds = ui.Cmds.new<Msg>()
     on(mut a, Msg.Tick, mut cmds)
     cmds.len()
 }
 
 test "update_open_picks_then_probes" {
-    provide { Dialog.Zenity, Proc.Fake, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs } {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
         std.sys.write_text("/a.mp4", "xyz")?
         let a = App.new()
         fake_dialog_fixed(mut a.lp.table, "/a.mp4")
@@ -28,7 +28,7 @@ test "update_open_picks_then_probes" {
             n = n + 1
         }
         assert a.st.open.phase == Phase.Ready && a.lp.dialog.is_none()
-        assert Table.spawn_count(a.lp.table) == 2
+        assert Table.spawn_count(a.lp.table) == 3  // dialog, ffprobe, and the strip's one ffmpeg
         let good = match a.st.open.clip.clone() {
             .Some(c) => c.path == "/a.mp4" && c.size == 3 && c.duration_ms == 3000 && c.width == 320
             .None => false
@@ -39,7 +39,7 @@ test "update_open_picks_then_probes" {
 }
 
 test "update_no_timer_rearm_when_idle" {
-    provide { Dialog.Zenity, Proc.Fake, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs } {
+    provide { Dialog.Zenity, Proc.Fake, Store.Live, std.sys.Process.Test, std.sys.Clock.Fixed, std.sys.MemFs, std.sys.Env.Test, std.sys.Stdio.Capture } {
         let a = App.new()
         assert tick(mut a) == 0 && !a.lp.tick_armed
         Table.script(mut a.lp.table, [""], 1)

@@ -1,0 +1,36 @@
+namespace blood_video_editor
+
+/// The strip image between the strip job and the GPU. A finished strip is only queued (`pending`); the window
+/// is reachable in the loop's `.Draw` arm alone, so `flush` there uploads it (`replace_image` over the old id
+/// when one exists). `reset` (a clip change) drops the queue and marks the old image for release on the next
+/// flush. `uploads` counts upload calls (tests; a headless window has no host and returns the none id).
+pub struct Images { pub pending: Option<StripImg>, pub id: ui.ImageId, pub stale: bool, pub uploads: u64 }
+
+pub fn Images.new() -> Images {
+    Images { pending: .None, id: ui.ImageId.none(), stale: false, uploads: 0 }
+}
+
+pub fn Images.queue(mut im: Images, img: StripImg) { im.pending = .Some(img.clone()) }
+
+/// A new clip: whatever is queued is dropped, the uploaded image is released at the next flush.
+pub fn Images.reset(mut im: Images) {
+    im.pending = .None
+    if !im.id.is_none() { im.stale = true }
+}
+
+/// Uploads the queued strip once, after releasing a stale image. Draw-only: needs the slot's window.
+pub fn Images.flush(mut im: Images, mut sh: ui.Window) needs { ui.WindowHost } {
+    if im.stale {
+        sh.release_image(im.id)
+        im.id = ui.ImageId.none()
+        im.stale = false
+    }
+    let q = std.mem.replace(mut im.pending, .None)
+    match q {
+        .None => {}
+        .Some(img) => {
+            im.id = sh.replace_image(im.id, img.bytes.view_of(), img.w.to_u64(), img.h.to_u64())
+            im.uploads = im.uploads + 1
+        }
+    }
+}

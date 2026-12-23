@@ -1,8 +1,9 @@
 namespace blood_video_editor
 
 /// The whole window (ui-reference section 5): outer pad 20, gap 16: header, the failure line when the last open
-/// failed, then the stage chosen by phase. Draw only; no logic beyond layout.
-pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme) {
+/// failed, the stage chosen by phase, then the thumbnail strip once a clip is known. `img` is the uploaded strip
+/// (none until the Draw arm has uploaded it). Draw only; no logic beyond layout.
+pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme, img: ui.ImageId) {
     let root = v.style(ui.Style { bg: .Some(c_bg()) })
     let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: S16, pad: ui.Insets.all(S20), style: root }
     v.col("root", box) { mut v =>
@@ -17,5 +18,6 @@ pub fn view_main(s: AppState, mut v: ui.View<Msg>, th: ui.Theme) {
                 if has_clip { view_info(s, mut v) } else { view_empty(mut v) }
             }
         }
+        view_strip(s, img, mut v)
     }
 }

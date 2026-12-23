@@ -1,50 +1,25 @@
 namespace blood_video_editor
 
-/// Loop-owned state around the pure model: the child table (Proc), the open dialog being polled, and
-/// `tick_armed`: one pending Tick at most (set when armed, cleared when that Tick is handled).
-pub struct Loop { pub table: Table, pub dialog: Option<Pending>, pub tick_armed: bool }
+/// Loop-owned state around the pure model: the child table (Proc), the open dialog being polled, `tick_armed`
+/// (one pending Tick at most), the strip job with its start time and the cache base (main reads it, O9), and the
+/// strip image queue (`Images`).
+pub struct Loop {
+    pub table: Table, pub dialog: Option<Pending>, pub tick_armed: bool, pub im: Images,
+    pub job: Option<StripJob>, pub base: str, pub strip_t0: u64,
+}
 pub struct App { pub st: AppState, pub lp: Loop }
 
 pub fn App.new() -> App {
-    App { st: AppState.new(), lp: Loop { table: Table.new(), dialog: .None, tick_armed: false } }
+    App { st: AppState.new(), lp: Loop {
+        table: Table.new(), dialog: .None, tick_armed: false, im: Images.new(), job: .None, base: "", strip_t0: 0,
+    } }
 }
 
 /// Aborts any child still running and drops the table.
 pub fn App.close(move a: App) needs { std.sys.Process } {
     let App { st: _, lp } = move a
-    let Loop { table, dialog: _, tick_armed: _ } = move lp
+    let Loop { table, dialog: _, tick_armed: _, im: _, job: _, base: _, strip_t0: _ } = move lp
     Table.close(move table)
-}
-
-/// One effect. A probe is one ffprobe through Proc and its result comes back as the next message.
-fn run_effect(mut a: App, e: Effect, mut more: Vec<Msg>) needs { Dialog, Proc, std.sys.Fs } {
-    match e {
-        .PickFile => {
-            if a.lp.dialog.is_none() { a.lp.dialog = .Some(Dialog.start(mut a.lp.table)) }
-        }
-        .Probe(path) => {
-            let m = try { OpenMsg.Probed(probe_clip(mut a.lp.table, path.clone())?) } catch { err => OpenMsg.ProbeFailed(err) }
-            more.push(Msg.Open(m))
-        }
-        .ShowError(_) => {}
-    }
-}
-
-/// Reads the open dialog without blocking; its answer becomes an Open message.
-fn poll_dialog(mut a: App, mut more: Vec<Msg>) needs { Dialog, Proc } {
-    let slot = std.mem.replace(mut a.lp.dialog, .None)
-    match slot {
-        .None => {}
-        .Some(p) => {
-            let r = Dialog.poll(mut a.lp.table, mut p)
-            match r {
-                .Waiting => { a.lp.dialog = .Some(p) }
-                .Picked(path) => more.push(Msg.Open(OpenMsg.Picked(path)))
-                .Cancelled => more.push(Msg.Open(OpenMsg.Cancelled))
-                .Missing => more.push(Msg.Open(OpenMsg.Missing))
-            }
-        }
-    }
 }
 
 /// Next Tick: FRAME_MS while something moves; DIALOG_POLL_MS while only a dialog waits; none when idle.
@@ -56,15 +31,23 @@ fn arm(mut a: App, mut cmds: ui.Cmds<Msg>, now_ms: u64) {
     a.lp.tick_armed = true
 }
 
+/// Loop start: a Tick armed before the loop existed (BVE_OPEN) went to a throwaway sink; arm it on the real one.
+pub fn App.kick(mut a: App, mut cmds: ui.Cmds<Msg>) needs { std.sys.Clock } {
+    a.lp.tick_armed = false
+    arm(mut a, mut cmds, std.sys.Clock.now() / 1_000_000)
+}
+
 /// The update function: reads the Clock once, steps the model for the message and for each message its
-/// effects produce, then arms the timer.
-pub fn on(mut a: App, move msg: Msg, mut cmds: ui.Cmds<Msg>) needs { Dialog, Proc, std.sys.Clock, std.sys.Fs } {
+/// effects produce, then arms the timer. A Tick also polls the open dialog and the strip job.
+pub fn on(mut a: App, move msg: Msg, mut cmds: ui.Cmds<Msg>)
+    needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     let now_ms = std.sys.Clock.now() / 1_000_000
     let todo: Vec<Msg> = []
     if msg is .Tick {
         a.lp.tick_armed = false
         todo.push(Msg.Tick)
         poll_dialog(mut a, mut todo)
+        poll_strip(mut a, mut todo)
     } else {
         todo.push(move msg)
     }

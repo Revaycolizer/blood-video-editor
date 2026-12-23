@@ -16,7 +16,7 @@ pub layer Dialog.Fixed: Dialog {
 }
 
 /// BVE_OPEN: opens the queued path before the first frame (Open, then the Tick that reads the answer).
-pub fn App.open_now(mut a: App) needs { Dialog, Proc, std.sys.Clock, std.sys.Fs } {
+pub fn App.open_now(mut a: App) needs { Dialog, Proc, Store, std.sys.Clock, std.sys.Fs, std.sys.Env, std.sys.Stdio } {
     let c = ui.Cmds.new<Msg>()
     on(mut a, Msg.Open(OpenMsg.Open), mut c)
     let d = ui.Cmds.new<Msg>()

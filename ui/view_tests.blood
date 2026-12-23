@@ -17,7 +17,7 @@ fn state_with(clip: Clip) -> AppState {
 
 fn drawn(s: AppState) -> ui.View<Msg> {
     let v = ui.View.empty<Msg>(1120.0, 680.0)
-    view_main(s, mut v, ui.Theme.dark())
+    view_main(s, mut v, ui.Theme.dark(), ui.ImageId.none())
     v.finish_build()
     v
 }
@@ -39,7 +39,7 @@ test "ui_empty_state_draws" {
     // the same draw runs through the real engine on a headless window
     let sh = ui.FakeShell {}
     let w = ui.Scene.open<Msg>(64, 1120.0, 680.0)
-    let _ = w.step_with(AppState.new(), mut sh, ui.OutlineText {}, |s, mut v| { view_main(s, mut v, ui.Theme.dark()) })
+    let _ = w.step_with(AppState.new(), mut sh, ui.OutlineText {}, |s, mut v| { view_main(s, mut v, ui.Theme.dark(), ui.ImageId.none()) })
     assert sh.presented == 1 && sh.runs > 0
 }
 

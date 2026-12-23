@@ -1,0 +1,36 @@
+namespace blood_video_editor
+
+/// A probed clip: any older job's child is aborted, the old image is marked for release, and ONE new strip job
+/// starts (a cache hit starts no process). `Begin` puts the model in Loading; the next Tick polls the job.
+pub fn strip_begin(mut a: App, c: Clip, mut more: Vec<Msg>) needs { Proc, Store, std.sys.Clock } {
+    let old = std.mem.replace(mut a.lp.job, .None)
+    match old {
+        .Some(j) => { if j.h.clone() is .Some(h) { Proc.abort(mut a.lp.table, h) } }
+        .None => {}
+    }
+    Images.reset(mut a.lp.im)
+    a.lp.job = .Some(strip_start(mut a.lp.table, c, a.lp.base.clone()))
+    a.lp.strip_t0 = std.sys.Clock.now() / 1_000_000
+    more.push(Msg.Strip(StripMsg.Begin))
+}
+
+/// One poll of the running job per Tick. Ready queues the image for the next Draw and reports `strip_ms`
+/// (BVE_TIMING); Failed becomes a Failed message (the "no thumbnails" line).
+pub fn poll_strip(mut a: App, mut more: Vec<Msg>) needs { Proc, Store, std.sys.Clock, std.sys.Env, std.sys.Stdio } {
+    let slot = std.mem.replace(mut a.lp.job, .None)
+    match slot {
+        .None => {}
+        .Some(j) => {
+            let p = strip_poll(mut a.lp.table, mut j)
+            match p {
+                .Waiting => { a.lp.job = .Some(j) }
+                .Ready(img, cached) => {
+                    Images.queue(mut a.lp.im, img.clone())
+                    emit("strip_ms", std.sys.Clock.now() / 1_000_000 - a.lp.strip_t0)
+                    more.push(Msg.Strip(StripMsg.Ready(img, cached)))
+                }
+                .Failed(e) => more.push(Msg.Strip(StripMsg.Failed(e)))
+            }
+        }
+    }
+}

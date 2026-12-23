@@ -1,0 +1,41 @@
+namespace blood_video_editor
+
+/// The strip image fades in over LEAD (0.15 s, the 150 ms of section 7) as soon as it mounts. One image: the 40 ms
+/// stagger of section 7 cannot be done (D8: no per-tile image).
+fn strip_image(img: StripImg, id: ui.ImageId, n: u32, tw: f32, mut v: ui.View<Msg>) {
+    let fade = v.style(ui.Style { fade_enter: true, transition: ui.Transition.Curve(ui.motion.LEAD.enter) })
+    v.stack("strip_stack", ui.Box { h: ui.Sizing.fixed(TILE_H.to_f32()) }) { mut v =>
+        v.image_styled("strip_img", ui.Size { w: img.w.to_f32(), h: img.h.to_f32() }, id, fade)
+        view_gaps(n, tw, mut v)
+    }
+}
+
+/// The 64 px strip inside its container (section 6): radius 10, 1 px #232930 border, `#080b0f` ground, clipped, so
+/// the last tile is cropped by the container. Skeleton until the image is uploaded; nothing without a clip.
+fn strip_frame(s: AppState, id: ui.ImageId, mut v: ui.View<Msg>) {
+    let c = match s.open.clip.clone() { .Some(c) => c, .None => return }
+    let st = Strip.for_clip(c, STRIP_W)
+    let tw = st.tile_w.to_f32()
+    let ground = v.style(ui.Style {
+        bg: .Some(c_sunken()), border_w: 1.0, border: .Some(c_border()), radius: R10, clip_children: true,
+    })
+    let box = ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.fixed(TILE_H.to_f32() + 2.0), style: ground }
+    v.col("strip", box) { mut v =>
+        match s.strip.clone() {
+            .Ready(img) => {
+                if id.is_none() { view_skeleton(st.n, tw, mut v) } else { strip_image(img, id, st.n, tw, mut v) }
+            }
+            _ => view_skeleton(st.n, tw, mut v)
+        }
+    }
+}
+
+/// Thumbnail strip (ui-reference sections 6 and 7). Failed: the "no thumbnails" line through `view_status`;
+/// trimming is unaffected.
+pub fn view_strip(s: AppState, id: ui.ImageId, mut v: ui.View<Msg>) {
+    if s.open.clip.is_none() { return }
+    match s.strip.clone() {
+        .Failed => view_status("no thumbnails", mut v)
+        _ => strip_frame(s, id, mut v)
+    }
+}
