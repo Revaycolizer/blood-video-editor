@@ -1,0 +1,24 @@
+namespace blood_video_editor
+
+// Fluid layers (ui-reference section 9): each canvas stays under the 128-triangle cap; energy 0 draws no glow.
+
+fn fresh_ctx() -> ui.canvas.Ctx {
+    ui.canvas.Ctx.new(ui.Rect.new(0.0, 0.0, 1120.0, 680.0), 0u64)
+}
+
+test "fluid_layer_tris_at_most_128" {
+    let pal = default_palette()
+    let t = ui.Time.from_ns(5000000000u64)
+    let c0 = fresh_ctx()
+    let c1 = fresh_ctx()
+    let c2 = fresh_ctx()
+    let n0 = layer0(mut c0, t, pal, 1.0)
+    let n1 = layer1(mut c1, t, pal, 1.0)
+    let n2 = layer2(mut c2, t, pal, 1.0)
+    assert n0 == 98u64 && n1 == 96u64 && n2 == 96u64
+    assert n0 <= 128u64 && n1 <= 128u64 && n2 <= 128u64
+    assert c0.tri_len() == n0 && c1.tri_len() == n1
+    let off = fresh_ctx()
+    assert layer1(mut off, t, pal, 0.0) == 0u64 && off.tri_len() == 0u64
+    assert layer0(mut off, t, pal, 0.0) == 2u64
+}

@@ -1,0 +1,12 @@
+namespace blood_video_editor
+
+// Glow palette (ui-reference section 4): crimson, wine, indigo, ember, each with its own peak alpha.
+
+struct Palette { c: [(u8, u8, u8); 4], peak: [f32; 4] }
+
+fn default_palette() -> Palette {
+    Palette {
+        c: [(179u8, 32u8, 42u8), (90u8, 18u8, 69u8), (43u8, 58u8, 154u8), (255u8, 138u8, 76u8)],
+        peak: [0.6, 0.5, 0.5, 0.4],
+    }
+}

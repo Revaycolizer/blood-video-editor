@@ -1,0 +1,27 @@
+namespace blood_video_editor
+
+// One soft glow: 48 triangles, alpha fades to 0 at the rim (ui-reference section 4). Pure drawing from arguments.
+
+fn pt(x: f32, y: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x, y) }
+
+/// Returns the triangles drawn: 48, or 0 when peak * energy < 0.004 (invisible).
+fn glow(mut c: ui.canvas.Ctx, cx: f32, cy: f32, r: f32, rgb: (u8, u8, u8), peak: f32, energy: f32) -> u64 {
+    let a = peak * energy
+    if a < 0.004 { return 0u64 }
+    let (red, grn, blu) = rgb
+    let hot = ui.Color.srgb(red, grn, blu, a)
+    let mid = ui.Color.srgb(red, grn, blu, a * 0.45)
+    let off = ui.Color.srgb(red, grn, blu, 0.0)
+    for k in 0..16u64 {
+        let (x0, y0) = unit(k)
+        let (x1, y1) = unit(k + 1u64)
+        let i0 = pt(cx + x0 * r * 0.5, cy + y0 * r * 0.5)
+        let i1 = pt(cx + x1 * r * 0.5, cy + y1 * r * 0.5)
+        let o0 = pt(cx + x0 * r, cy + y0 * r)
+        let o1 = pt(cx + x1 * r, cy + y1 * r)
+        c.tri(pt(cx, cy), i0, i1, hot, mid, mid, 0u32)
+        c.tri(i0, o0, o1, mid, off, off, 0u32)
+        c.tri(i0, o1, i1, mid, off, mid, 0u32)
+    }
+    48u64
+}
