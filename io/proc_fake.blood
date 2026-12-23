@@ -7,15 +7,18 @@ pub layer Proc.Fake: Proc {
         let id = t.kids.len()
         let chunks: Vec<str> = []
         let code: i32 = 0
+        let err = ""
         if t.qc.len() > 0 {
             chunks = try { t.qc.remove(0)? } catch { _ => [] }
             code = try { t.qx.remove(0)? } catch { _ => 0 }
+            err = try { t.qe.remove(0)? } catch { _ => "" }
         }
         t.kids.push_linear(.None)
         t.left.push(0)
         t.code.push(.None)
         t.chunks.push(chunks)
         t.exits.push(code)
+        t.err.push(err)
         t.spawns = t.spawns + 1
         Handle { id }
     }
@@ -35,5 +38,9 @@ pub layer Proc.Fake: Proc {
 
     fn abort(mut t: Table, h: Handle) {
         if t.code[h.id].is_none() { t.code[h.id] = .Some(-1) }
+    }
+
+    fn stderr(mut t: Table, h: Handle) -> str {
+        if t.code[h.id].is_some() { t.err[h.id].clone() } else { "" }
     }
 }

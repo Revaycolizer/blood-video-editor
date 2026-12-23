@@ -1,0 +1,24 @@
+namespace blood_video_editor
+
+// Child stderr, the pieces that need no process: the last line for the status line, and the bounded tail kept.
+
+/// Longest stderr line shown: "export failed: ffmpeg exit 243: " plus this stays inside the 120-byte status cut.
+pub const ERR_LINE_MAX: u64 = 80
+
+/// The last non-blank line of `err`, control characters dropped and cut to `max` bytes (sanitize_text). "" if none.
+pub fn last_line(err: str, max: u64) -> str {
+    let best = ""
+    for l in err.lines() {
+        let t = l.trim()
+        if t.len() > 0 { best = t.clone() }
+    }
+    sanitize_text(best, max)
+}
+
+/// The last `max` bytes of `s`, starting on a char boundary (a child that writes a lot keeps only its end).
+pub fn tail_of(s: str, max: u64) -> str {
+    if s.len() <= max { return s.clone() }
+    let at = s.len() - max
+    while at < s.len() && !s.is_char_boundary(at) { at = at + 1 }
+    s[at..s.len()].clone()
+}

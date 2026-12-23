@@ -1,0 +1,35 @@
+namespace blood_video_editor
+
+// A stream copy ends by packet decode time, which lags display time on B-frame streams, so the file can run past
+// Out (g15.mp4, 1 s to 2 s: 1.133333 s measured with ffprobe on the finished file). The plan says "may"; the
+// finished `.part` is measured and the exact seconds are reported.
+
+/// ffprobe duration text of the finished file ("1.133333") in ms; None when it does not parse.
+pub fn parse_length_ms(text: str) -> Option<u64> {
+    let d = try { std.num.parse_f64(text.trim())? } catch { _ => return .None }
+    if !(d > 0.0) || d > 1.0e9 { return .None }
+    .Some((d * 1000.0 + 0.5).to_u64())
+}
+
+/// The plan with the measured file length applied. Late means more than half a frame past Out; `late_ms` is then
+/// the exact overshoot. A re-encode plan is returned unchanged.
+pub fn with_length(p: ExportPlan, len_ms: u64, frame_ms: u64) -> ExportPlan {
+    if p.mode == ExportMode.Reencode { return p.clone() }
+    let asked = p.out_ms - p.in_ms
+    let over = if len_ms > asked { len_ms - asked } else { 0 }
+    let late = over > frame_ms / 2
+    ExportPlan {
+        mode: p.mode.clone(), reason: p.reason.clone(), in_ms: p.in_ms, out_ms: p.out_ms, late_end: late,
+        late_ms: if late { over } else { 0 }, src: p.src.clone(), out_path: p.out_path.clone(), part_path: p.part_path.clone(),
+    }
+}
+
+/// The status note after a copy that ran past Out; "" when it did not (or nothing was measured).
+pub fn late_note(p: ExportPlan) -> str {
+    if p.late_end && p.late_ms > 0 { "copy ran ${fmt_ss(p.late_ms)} s past Out" } else { "" }
+}
+
+/// The mode label while exporting. A copy never claims an exact cut; the seconds come after, from the real file.
+pub fn plan_label(p: ExportPlan) -> str {
+    if p.mode == ExportMode.Copy { "copy: no re-encode; the end may run past Out" } else { "re-encode: exact cut" }
+}

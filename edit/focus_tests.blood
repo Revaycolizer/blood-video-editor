@@ -33,7 +33,7 @@ test "focus_tab_order" {
     assert walk(s.clone(), FocusMsg.Prev, 7) == "open ambient action strip out in open "
     assert order_of(AppState.new()) == "ambient open "
     assert order_of(exporting(10)) == "action ambient "
-    assert order_of(with_export(ExportState.Done("/v/a-trim.mp4"))) == "in out strip action ambient open "
+    assert order_of(with_export(ExportState.Done("/v/a-trim.mp4", ""))) == "in out strip action ambient open "
     assert ring_at(step_focus(FocusState.new(), FocusMsg.Clear, ring_order(s))) == "none"
 }
 

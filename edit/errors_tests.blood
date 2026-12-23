@@ -3,14 +3,14 @@ namespace blood_video_editor
 fn all_errors() -> Vec<AppError> {
     [
         .ZenityMissing, .DialogFailed, .CannotRead, .NoVideoTrack, .BadDuration,
-        .ProbeSpawn, .FfmpegMissing, .StripFailed, .CacheUnwritable, .FrameFailed,
+        .ProbeSpawn, .ProbeTimeout, .FfmpegMissing, .StripFailed, .CacheUnwritable, .FrameFailed,
         .ExportFailed("exit 1"), .DiskFull, .Cancelled,
     ]
 }
 
 test "errors_text_covers_every_variant" {
     let all = all_errors()
-    assert all.len() == 13
+    assert all.len() == 14
     for e in all {
         let t = user_text(e)
         assert t.len() > 0

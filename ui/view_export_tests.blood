@@ -41,7 +41,7 @@ test "ui_export_panel_draws" {
     assert t.contains("42%") && t.contains("Cancel") && t.contains("re-encode: exact cut") && !t.contains("Export")
     assert count_msgs(run, 1) == 0 && count_msgs(run, 2) == 1
     // done: path, Show in folder
-    let done = drawn(with_export(ExportState.Done("/v/a-trim.mp4")))
+    let done = drawn(with_export(ExportState.Done("/v/a-trim.mp4", "")))
     assert all_text(done).contains("Saved to /v/a-trim.mp4") && all_text(done).contains("Show in folder")
     assert tiles(done, BAR_W, BAR_H) == 2 && count_msgs(done, 4) == 1  // track and the full fill
     // failed: glyph, reason, Retry (starts again) and Dismiss; the bar stays at the progress reached

@@ -18,8 +18,8 @@ test "export_plan_keyframe_copy" {
     let p = eplan(eclip("h264", 15), 1000, 2000, [0, 1000, 2000])
     assert p.mode == ExportMode.Copy && p.in_ms == 1000 && p.out_ms == 2000
     assert p.out_path == "/v/a-trim.mp4" && p.part_path == "/v/a-trim.mp4.part"
-    assert !p.late_end
-    // just after a keyframe (inside one frame period, 66 ms) still copies; out off a keyframe says so
+    assert p.late_end
+    // just after a keyframe (inside one frame period, 66 ms) still copies; a copy is always "may end late"
     let q = eplan(eclip("h264", 15), 1060, 2500, [0, 1000, 2000])
     assert q.mode == ExportMode.Copy && q.late_end
 }

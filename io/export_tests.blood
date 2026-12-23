@@ -64,7 +64,28 @@ test "export_one_spawn_per_job" {
         assert xpct(export_poll(mut t, mut j)) == 25
         assert xpct(export_poll(mut t, mut j)) == 100
         assert xsaved(export_poll(mut t, mut j)) == "/v/a-trim.mp4"
-        assert Table.spawn_count(t) == 2
+        // a finished copy is measured once more (ffprobe of the .part); there is still only one ffmpeg
+        assert Table.spawn_count(t) == 3
+        Table.close(move t)
+    }
+}
+
+test "export_copy_reports_the_measured_late_end" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        xseed("/v/a-trim.mp4.part", "NEW")?
+        let t = Table.new()
+        Table.script(mut t, xkeys(), 0)
+        Table.script(mut t, ["out_time_ms=933333\n"], 0)
+        Table.script(mut t, ["1.133333\n"], 0)
+        let j = export_start(mut t, xclip(), xtrim())
+        assert xpct(export_poll(mut t, mut j)) == 93
+        let p = export_poll(mut t, mut j)
+        // ffprobe on the finished .part: 1133 ms for the 1000 ms asked
+        let late_ms = match p { .Done(plan) => plan.late_ms, _ => 999 }
+        let late_end = match p { .Done(plan) => plan.late_end, _ => false }
+        assert xsaved(p.clone()) == "/v/a-trim.mp4" && late_end && late_ms == 133
+        assert Table.spawn_count(t) == 3 && !Store.exists("/v/a-trim.mp4.part")
         Table.close(move t)
     }
 }

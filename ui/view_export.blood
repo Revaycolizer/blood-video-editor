@@ -36,10 +36,12 @@ fn export_ended(e: ExportState, on: bool, mut v: ui.View<Msg>) {
     let glyph = text_style(mut v, T15, ui.FACE_SEMIBOLD, c_danger())
     let bad = text_style(mut v, T13, ui.FACE_MEDIUM, c_danger())
     let good = text_style(mut v, T13, ui.FACE_MEDIUM, c_text())
+    let quiet = text_style(mut v, T11, ui.FACE_REGULAR, c_quiet())
     match e {
-        .Done(path) => {
+        .Done(path, note) => {
             export_bar(100, c_ok(), false, mut v)
             user_label(mut v, "Saved to ${path}", good)
+            if note != "" { user_label(mut v, note, quiet) }
             v.space()
             ghost_button("export_reveal", "Show in folder", Msg.Export(ExportMsg.Reveal), mut v)
             export_primary("Export", "export", on, mut v)

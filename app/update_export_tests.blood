@@ -28,9 +28,10 @@ test "update_export_progress_updates" {
         let _ = tick(mut a)
         assert pct_of(a) == 100
         let _ = tick(mut a)
-        let saved = match a.st.export.clone() { .Done(p) => p == "/v/a-trim.mp4", _ => false }
+        let saved = match a.st.export.clone() { .Done(p, _) => p == "/v/a-trim.mp4", _ => false }
         assert saved && Store.exists("/v/a-trim.mp4") && !Store.exists("/v/a-trim.mp4.part")
-        assert !moving(a.st, 0) && tick(mut a) == 0 && Table.spawn_count(a.lp.table) == 2
+        // 3 = keyframe ffprobe + the one ffmpeg + ffprobe of the finished .part (copy length); none after Done
+        assert !moving(a.st, 0) && tick(mut a) == 0 && Table.spawn_count(a.lp.table) == 3
         App.close(move a)
     }
 }

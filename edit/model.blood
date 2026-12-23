@@ -35,5 +35,5 @@ pub fn busy(s: AppState) -> bool {
 /// True while anything animates or works, so the loop keeps its FRAME_MS timer. Each feature ORs in its own
 /// `moving_x`; the fluid term takes `busy` (T5.2). `now_ms` comes from the loop's Clock.
 pub fn moving(s: AppState, now_ms: u64) -> bool {
-    busy(s.clone()) || moving_fluid(s.fluid.clone(), busy(s.clone()))
+    busy(s) || moving_fluid(s.fluid.clone(), busy(s))
 }

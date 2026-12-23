@@ -8,6 +8,7 @@ pub enum AppError {
     NoVideoTrack,
     BadDuration,
     ProbeSpawn,
+    ProbeTimeout,
     FfmpegMissing,
     StripFailed,
     CacheUnwritable,
@@ -25,6 +26,7 @@ pub fn user_text(e: AppError) -> str {
         .NoVideoTrack => "no video track"
         .BadDuration => "unreadable duration"
         .ProbeSpawn => "cannot start ffprobe"
+        .ProbeTimeout => "reading the file timed out"
         .FfmpegMissing => "ffmpeg is missing: install it"
         .StripFailed => "no thumbnails"
         .CacheUnwritable => "thumbnail cache not writable"

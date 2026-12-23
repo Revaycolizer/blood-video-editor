@@ -30,3 +30,8 @@ pub fn keyframe_argv(path: str, in_ms: u64, out_ms: u64) -> Vec<str> {
         "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0", safe_path(path),
     ]
 }
+
+/// Length of a finished file: container duration only, no decode (the `.part` after a copy export).
+pub fn length_argv(path: str) -> Vec<str> {
+    [ffprobe_path(), "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", safe_path(path)]
+}

@@ -15,7 +15,7 @@ fn mx_kind(e: ExportState) -> str {
     match e {
         .Idle => "idle"
         .Exporting(r) => "exporting ${r.pct} ${r.label}"
-        .Done(name) => "done ${name}"
+        .Done(name, note) => if note == "" { "done ${name}" } else { "done ${name} (${note})" }
         .Failed(why, _) => "failed ${why}"
     }
 }
@@ -32,7 +32,7 @@ test "model_export_phases" {
     assert mx_kind(s.export.clone()) == "exporting 40 re-encode: in 500 ms is 500 ms after keyframe 0"
     let (s, _) = mx(s, ExportMsg.Progress(250))
     assert s.export.pct() == 100
-    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4"))
+    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4", ""))
     assert mx_kind(s.export.clone()) == "done /v/a-trim.mp4"
     // retry after a failure; the failure carries its reason and shows in the status line
     let (s, _) = mx(s, ExportMsg.Start)
@@ -43,7 +43,7 @@ test "model_export_phases" {
     let (s, _) = mx(s, ExportMsg.Start)
     let (s, fx) = mx(s, ExportMsg.Cancel)
     assert mx_kind(s.export.clone()) == "idle" && fx[0] == Effect.ShowError("export cancelled")
-    let (s, _) = mx(s, ExportMsg.Finished("/v/late.mp4"))
+    let (s, _) = mx(s, ExportMsg.Finished("/v/late.mp4", ""))
     let (s, _) = mx(s, ExportMsg.Progress(70))
     assert mx_kind(s.export) == "idle"
 }
@@ -53,7 +53,7 @@ test "model_moving_true_exporting" {
     assert !moving(s.clone(), 0)
     let (s, _) = mx(s, ExportMsg.Start)
     assert moving(s.clone(), 0)
-    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4"))
+    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4", ""))
     assert !moving(s.clone(), 0)
     let (s, _) = mx(s, ExportMsg.Start)
     let (s, _) = mx(s, ExportMsg.Failed(AppError.DiskFull))

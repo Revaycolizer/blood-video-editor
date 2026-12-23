@@ -1,0 +1,59 @@
+namespace blood_video_editor
+
+// Pure: what an export freezes (strip presses, drags) and what a clip change resets. mx_ready/mx/mx_kind live in
+// model_export_tests.blood.
+
+test "export_blocks_head_press_and_drag_cannot_stick" {
+    let (s, _) = mx(mx_ready(), ExportMsg.Start)
+    // a press on the strip while exporting starts nothing (no drag, no frame request)
+    let (s, _) = step(s, Msg.Trim(TrimMsg.HeadStart(0.5)), 10)
+    let (s, _) = step(s, Msg.Trim(TrimMsg.DragEnd), 20)
+    assert !s.trim.is_dragging() && s.trim.fire.is_none()
+    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4", ""))
+    // after the export: nothing moves, Export is enabled again
+    assert !moving(s.clone(), 30) && export_ready(s.open.clone(), s.trim.clone())
+}
+
+test "export_never_swallows_drag_end_or_cancel" {
+    // a drag that is somehow live when the export runs must still be able to end
+    let s = mx_ready()
+    let (d, _) = step(s.clone(), Msg.Trim(TrimMsg.DragStart(Which.In)), 5)
+    assert d.trim.is_dragging()
+    let live = AppState { open: d.open, strip: d.strip, trim: d.trim, export: ExportState.Exporting(ExportRun { pct: 10, label: "" }), fluid: d.fluid, focus: d.focus }
+    assert !export_blocks(live.export.clone(), Msg.Trim(TrimMsg.DragEnd))
+    assert !export_blocks(live.export.clone(), Msg.Trim(TrimMsg.DragCancel))
+    assert export_blocks(live.export.clone(), Msg.Trim(TrimMsg.HeadStart(0.1)))
+    let (e, _) = step(live.clone(), Msg.Trim(TrimMsg.DragEnd), 40)
+    assert !e.trim.is_dragging()
+    let (c, _) = step(live, Msg.Trim(TrimMsg.DragCancel), 40)
+    assert !c.trim.is_dragging()
+}
+
+test "export_reset_when_another_clip_opens" {
+    let (s, _) = mx(mx_ready(), ExportMsg.Start)
+    let (s, _) = mx(s, ExportMsg.Failed(AppError.DiskFull))
+    assert mx_kind(s.export.clone()) == "failed disk full"
+    // a failed open of another file keeps the old clip, so its failure stays
+    let (s, _) = step(s, Msg.Open(OpenMsg.ProbeFailed(AppError.CannotRead)), 50)
+    assert mx_kind(s.export.clone()) == "failed disk full"
+    // a clip that opens resets it: no Retry for the old clip, the In/Out/Length labels return
+    let b = tclip("/v/b.mp4", 5, 6, 320, 180, 4000)
+    let (s, _) = step(s, Msg.Open(OpenMsg.Probed(b.clone())), 60)
+    let (s, _) = step(s, Msg.Trim(TrimMsg.Clip(b)), 60)
+    assert mx_kind(s.export.clone()) == "idle"
+    let (s, _) = mx(s, ExportMsg.Start)
+    let (s, _) = mx(s, ExportMsg.Finished("/v/b-trim.mp4", ""))
+    let (s, _) = step(s, Msg.Open(OpenMsg.Probed(tclip("/v/c.mp4", 7, 8, 320, 180, 2000))), 70)
+    assert mx_kind(s.export) == "idle"
+}
+
+test "export_done_keeps_the_late_note" {
+    let (s, _) = mx(mx_ready(), ExportMsg.Start)
+    let (s, _) = mx(s, ExportMsg.Planned("copy: no re-encode"))
+    let (s, _) = mx(s, ExportMsg.Finished("/v/a-trim.mp4", "copy ran 0.133 s past Out"))
+    assert mx_kind(s.export.clone()) == "done /v/a-trim.mp4 (copy ran 0.133 s past Out)"
+    // the label for a running copy says it may end late; a re-encode is exact
+    let p = eplan(eclip("h264", 15), 1000, 2000, [0, 1000, 2000])
+    assert plan_label(p.clone()).starts_with("copy:") && plan_label(p).contains("past Out")
+    assert plan_label(eplan(eclip("h264", 15), 500, 2500, [0, 1000, 2000])) == "re-encode: exact cut"
+}

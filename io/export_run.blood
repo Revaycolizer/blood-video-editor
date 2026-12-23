@@ -2,8 +2,9 @@ namespace blood_video_editor
 
 pub enum ExportPoll { Running(u64), Done(ExportPlan), Failed(AppError) }
 
-/// One export: the plan, its ONE ffmpeg child, the unfinished progress line and the percent reached so far.
-pub struct ExportJob { pub plan: ExportPlan, pub k: Handle, pub carry: str, pub pct: u64 }
+/// One export: the plan, its ONE ffmpeg child, the unfinished progress line, the percent reached so far, and the
+/// clip's frame period in ms (to tell a late end from rounding).
+pub struct ExportJob { pub plan: ExportPlan, pub k: Handle, pub carry: str, pub pct: u64, pub frame: u64 }
 
 /// First `<stem>-trim[-N].mp4` that does not exist and is not the source.
 fn free_out(src: str) -> str needs { Store } {
@@ -23,7 +24,7 @@ pub fn export_start(mut t: Table, clip: Clip, trim: Trim) -> ExportJob needs { P
     let keys = if probe.code == 0 { parse_keyframes(probe.text.clone()) } else { [] }
     let plan = export_plan(clip.clone(), trim, keys, free_out(clip.path.clone()))
     let k = Proc.spawn(mut t, export_argv(plan.clone()))
-    ExportJob { plan, k, carry: "", pct: 0 }
+    ExportJob { plan, k, carry: "", pct: 0, frame: frame_ms(clip) }
 }
 
 fn note(mut j: ExportJob, text: str) {
@@ -35,16 +36,30 @@ fn note(mut j: ExportJob, text: str) {
     }
 }
 
+/// A finished copy: ffprobe the `.part` (container length only, at most PROBE_MS) and apply the real length to the
+/// plan. Anything unreadable leaves the plan as it was ("may be late", no seconds). Never for a re-encode.
+fn measured(mut t: Table, j: ExportJob) -> ExportPlan needs { Proc } {
+    if j.plan.mode == ExportMode.Reencode { return j.plan.clone() }
+    let o = proc_run(mut t, length_argv(j.plan.part_path.clone()))
+    if o.code != 0 { return j.plan.clone() }
+    match parse_length_ms(o.text.clone()) {
+        .Some(ms) => with_length(j.plan.clone(), ms, j.frame)
+        .None => j.plan.clone()
+    }
+}
+
 /// One Tick: read progress for at most POLL_MS. On exit, publish (or not) and report.
 pub fn export_poll(mut t: Table, mut j: ExportJob) -> ExportPoll needs { Proc, Store } {
     let c = Proc.poll(mut t, j.k, POLL_MS)
     note(mut j, c.text.clone())
     if !c.done { return .Running(j.pct) }
     let code = match Proc.try_wait(mut t, j.k) { .Some(n) => n, .None => -1 }
-    match export_finish(j.plan.clone(), code) {
+    let plan = if code == 0 { measured(mut t, j.clone()) } else { j.plan.clone() }
+    match export_finish(plan.clone(), code, Proc.stderr(mut t, j.k)) {
         .Saved(path) => .Done(ExportPlan {
-            mode: j.plan.mode.clone(), reason: j.plan.reason.clone(), in_ms: j.plan.in_ms, out_ms: j.plan.out_ms,
-            late_end: j.plan.late_end, src: j.plan.src.clone(), out_path: path.clone(), part_path: j.plan.part_path.clone(),
+            mode: plan.mode.clone(), reason: plan.reason.clone(), in_ms: plan.in_ms, out_ms: plan.out_ms,
+            late_end: plan.late_end, late_ms: plan.late_ms, src: plan.src.clone(), out_path: path.clone(),
+            part_path: plan.part_path.clone(),
         })
         .Failed(e) => .Failed(e)
     }

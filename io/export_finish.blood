@@ -21,13 +21,17 @@ fn publish(plan: ExportPlan) -> ExportEnd needs { Store } {
     .Failed(AppError.ExportFailed("no free output name"))
 }
 
-/// The child has ended with `code` (127 could not start, -1 aborted). Exit 0 publishes; anything else publishes
-/// nothing. The `.part` is removed on every path.
-pub fn export_finish(plan: ExportPlan, code: i32) -> ExportEnd needs { Store } {
+/// The child has ended with `code` (127 could not start, -1 aborted) and wrote `err` to stderr. Exit 0 publishes;
+/// anything else publishes nothing and says why (exit code plus ffmpeg's last stderr line). The `.part` is removed
+/// on every path.
+pub fn export_finish(plan: ExportPlan, code: i32, err: str) -> ExportEnd needs { Store } {
     defer drop_part(plan.part_path.clone())
     if code == 127 { return .Failed(AppError.FfmpegMissing) }
     if code == -1 { return .Failed(AppError.Cancelled) }
-    if code != 0 { return .Failed(AppError.ExportFailed("ffmpeg exit ${code}")) }
+    if code != 0 {
+        let line = last_line(err, ERR_LINE_MAX)
+        return .Failed(AppError.ExportFailed(if line.len() > 0 { "ffmpeg exit ${code}: ${line}" } else { "ffmpeg exit ${code}" }))
+    }
     if plan.out_path == plan.src { return .Failed(AppError.ExportFailed("output is the source")) }
     publish(plan)
 }

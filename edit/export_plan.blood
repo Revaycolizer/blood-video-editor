@@ -4,9 +4,10 @@ namespace blood_video_editor
 @derive(Eq)
 pub enum ExportMode { Copy, Reencode }
 
-/// `late_end`: copy and `out` is not on a keyframe, so the file may run up to one GOP longer.
+/// `late_end`: a copy may end after `out` (see export_late.blood); once the file is measured it holds whether it
+/// did, and `late_ms` by how much (0 until measured or when not late).
 pub struct ExportPlan {
-    pub mode: ExportMode, pub reason: str, pub in_ms: u64, pub out_ms: u64, pub late_end: bool,
+    pub mode: ExportMode, pub reason: str, pub in_ms: u64, pub out_ms: u64, pub late_end: bool, pub late_ms: u64,
     pub src: str, pub out_path: str, pub part_path: str,
 }
 
@@ -28,7 +29,7 @@ fn on_key(keys: Vec<u64>, ms: u64, slack: u64) -> bool {
 
 fn plan_of(c: Clip, t: Trim, mode: ExportMode, reason: str, late: bool, out_path: str) -> ExportPlan {
     ExportPlan {
-        mode: mode.clone(), reason: reason.clone(), in_ms: t.start(), out_ms: t.end(), late_end: late,
+        mode: mode.clone(), reason: reason.clone(), in_ms: t.start(), out_ms: t.end(), late_end: late, late_ms: 0,
         src: c.path.clone(), out_path: out_path.clone(), part_path: "${out_path}.part",
     }
 }
@@ -47,6 +48,6 @@ pub fn export_plan(clip: Clip, t: Trim, keys: Vec<u64>, out_path: str) -> Export
     let in_ms = t.start()
     let ok = clip.vcodec == "h264" && (in_ms == 0 || on_key(keys.clone(), in_ms, frame_ms(clip.clone())))
     if !ok { return plan_of(clip.clone(), t, ExportMode.Reencode, why_not(clip, in_ms, keys), false, out_path) }
-    let late = !on_key(keys, t.end(), frame_ms(clip.clone()))
-    plan_of(clip, t, ExportMode.Copy, "", late, out_path)
+    // a copy can end after `out` even when `out` sits on a keyframe (measured), so it is always "may be late"
+    plan_of(clip, t, ExportMode.Copy, "", true, out_path)
 }

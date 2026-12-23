@@ -19,6 +19,36 @@ test "export_exit1_source_and_old_output_unchanged" {
     }
 }
 
+test "export_failure_shows_last_stderr_line" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        let t = Table.new()
+        Table.script(mut t, xkeys(), 0)
+        Table.script(mut t, ["out_time_ms=100000\n"], 243)
+        Table.script_err(mut t, "Error opening output /v/a-trim.mp4.part\nPermission denied\n")
+        let j = export_start(mut t, xclip(), xtrim())
+        // stdout -progress still parses while stderr is captured beside it
+        assert xpct(export_poll(mut t, mut j)) == 10
+        assert xfailed(export_poll(mut t, mut j)) == "export failed: ffmpeg exit 243: Permission denied"
+        Table.close(move t)
+        assert xread("/v/a.mp4") == "SRC" && !Store.exists("/v/a-trim.mp4.part")
+    }
+}
+
+test "export_failure_stderr_line_is_bounded" {
+    provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
+        xseed("/v/a.mp4", "SRC")?
+        let t = Table.new()
+        Table.script(mut t, xkeys(), 0)
+        Table.script(mut t, [], 1)
+        Table.script_err(mut t, "first\n${rep("e", 400)}\n")
+        let r = export_run(mut t, xclip(), xtrim())
+        Table.close(move t)
+        // "export failed: ffmpeg exit 1: " plus at most 80 bytes of the line, so the 120-byte status cut keeps it whole
+        assert xfailed(r) == "export failed: ffmpeg exit 1: ${rep("e", 80)}"
+    }
+}
+
 test "export_cancel_aborts" {
     provide { Store.Live, Proc.Fake, std.sys.Process.Test, std.sys.MemFs } {
         xseed("/v/a.mp4", "SRC")?

@@ -1,0 +1,17 @@
+namespace blood_video_editor
+
+/// Live: move what the child wrote to stderr into `t.err[id]` (the last ERR_KEEP bytes), so a chatty child never
+/// fills its pipe and blocks. The first read waits at most `ns`; the rest only take what is already there.
+pub const ERR_KEEP: u64 = 4096
+
+pub fn Table.drain_err(mut t: Table, id: u64, mut c: std.sys.IoChild, ns: u64) needs { std.sys.Process } {
+    let buf = std.bytes.Bytes.new()
+    let n = try { std.sys.IoChild.read_stderr_within(mut c, mut buf, ns)? } catch { _ => 0 }
+    let rounds: u64 = 0
+    while n > 0 && rounds < 64 {
+        n = try { std.sys.IoChild.read_stderr_within(mut c, mut buf, 0)? } catch { _ => 0 }
+        rounds = rounds + 1
+    }
+    let text = try { buf.to_str()? } catch { _ => "" }
+    if text.len() > 0 { t.err[id] = tail_of("${t.err[id]}${text}", ERR_KEEP) }
+}

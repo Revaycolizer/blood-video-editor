@@ -7,7 +7,7 @@ pub struct Handle { pub id: u64 }
 /// What one poll returned: new stdout text, and whether the child has finished.
 pub struct Chunk { pub text: str, pub done: bool }
 
-/// A finished run: all stdout and the exit code (127 = could not start, -1 = aborted).
+/// A finished run: all stdout and the exit code (127 = could not start, -1 = aborted or timed out).
 pub struct Out { pub text: str, pub code: i32 }
 
 /// One service, two layers (Proc.Live, Proc.Fake). Every method gets the Table that owns the children.
@@ -16,16 +16,29 @@ pub service Proc {
     fn poll(mut t: Table, h: Handle, ms: u64) -> Chunk
     fn try_wait(mut t: Table, h: Handle) -> Option<i32>
     fn abort(mut t: Table, h: Handle)
+    fn stderr(mut t: Table, h: Handle) -> str
 }
 
-/// Spawn, poll until the child is done, return everything it printed. One spawn. `ms` bounds each poll.
-pub fn proc_run(mut t: Table, argv: Vec<str>) -> Out needs { Proc } {
+/// Total wait for one blocking child (ffprobe at open, the keyframe probe at export start): PROBE_MS / POLL_STEP_MS
+/// polls. A poll waits at most POLL_STEP_MS, so the real wait stays near 3 s (shorter if the child keeps writing).
+pub const PROBE_MS: u64 = 3000
+pub const POLL_STEP_MS: u64 = 20
+
+/// Spawn, poll until the child is done or `budget_ms` of polling is used, return everything it printed. One spawn.
+/// A child still running at the deadline is aborted (killed): code -1, so the UI thread never hangs on it.
+pub fn proc_run_for(mut t: Table, argv: Vec<str>, budget_ms: u64) -> Out needs { Proc } {
     let h = Proc.spawn(mut t, argv)
     let text = ""
+    let waited: u64 = 0
     while true {
-        let c = Proc.poll(mut t, h, 20)
+        let c = Proc.poll(mut t, h, POLL_STEP_MS)
         text = "${text}${c.text}"
         if c.done { break }
+        waited = waited + POLL_STEP_MS
+        if waited >= budget_ms {
+            Proc.abort(mut t, h)
+            return Out { text: "", code: -1 }
+        }
     }
     let code = match Proc.try_wait(mut t, h) {
         .Some(n) => n
@@ -33,3 +46,5 @@ pub fn proc_run(mut t: Table, argv: Vec<str>) -> Out needs { Proc } {
     }
     Out { text, code }
 }
+
+pub fn proc_run(mut t: Table, argv: Vec<str>) -> Out needs { Proc } { proc_run_for(mut t, argv, PROBE_MS) }

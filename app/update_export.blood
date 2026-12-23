@@ -3,11 +3,6 @@ namespace blood_video_editor
 /// The running export: its one job and the Clock reading at Start (for `export_ms`).
 pub struct ExpRun { pub job: ExportJob, pub t0: u64 }
 
-/// The mode label the panel shows (measured rule of spec section 4: copy may end up to one GOP late).
-fn mode_label(m: ExportMode) -> str {
-    if m == ExportMode.Copy { "copy: cut at frame boundary, length may differ by up to one GOP" } else { "re-encode: exact cut" }
-}
-
 /// Parent directory of a path (".": none).
 fn dir_of(path: str) -> str {
     let i = path.len()
@@ -24,7 +19,7 @@ fn export_begin(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, Store
     let c = match a.st.open.clip.clone() { .Some(c) => c, .None => return }
     let t = match a.st.trim.trim.clone() { .Some(t) => t, .None => return }
     let job = export_start(mut a.lp.table, c, t)
-    more.push(Msg.Export(ExportMsg.Planned(mode_label(job.plan.mode.clone()))))
+    more.push(Msg.Export(ExportMsg.Planned(plan_label(job.plan.clone()))))
     a.lp.exp = .Some(ExpRun { job, t0: now_ms })
 }
 
@@ -43,7 +38,7 @@ pub fn export_note(mut a: App, m: ExportMsg, now_ms: u64, mut more: Vec<Msg>) ne
         .Start => export_begin(mut a, now_ms, mut more)
         .Cancel => export_exit(mut a)
         .Reveal => {
-            if a.st.export.clone() is .Done(p) { let _ = Proc.spawn(mut a.lp.table, ["xdg-open", dir_of(p)]) }
+            if a.st.export.clone() is .Done(p, _) { let _ = Proc.spawn(mut a.lp.table, ["xdg-open", dir_of(p)]) }
         }
         _ => {}
     }
@@ -63,7 +58,7 @@ pub fn poll_export(mut a: App, now_ms: u64, mut more: Vec<Msg>) needs { Proc, St
                 .Done(plan) => {
                     let tag = if plan.mode == ExportMode.Copy { " mode=copy" } else { " mode=reencode" }
                     emit_tag("export_ms", now_ms - r.t0, tag)
-                    more.push(Msg.Export(ExportMsg.Finished(plan.out_path.clone())))
+                    more.push(Msg.Export(ExportMsg.Finished(plan.out_path.clone(), late_note(plan.clone()))))
                 }
                 .Failed(e) => more.push(Msg.Export(ExportMsg.Failed(e)))
             }

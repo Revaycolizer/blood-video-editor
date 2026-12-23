@@ -6,6 +6,7 @@ pub fn probe_clip(mut t: Table, path: str) -> Clip needs { Proc, std.sys.Fs } fa
     let st = try { std.sys.Fs.stat(path)? } catch { _ => fail AppError.CannotRead }
     let out = proc_run(mut t, probe_argv(path))
     if out.code == 127 { fail AppError.ProbeSpawn }
+    if out.code == -1 { fail AppError.ProbeTimeout }
     if out.code != 0 { fail AppError.CannotRead }
     parse_probe(out.text, path, st.len, st.modified.ns)?
 }

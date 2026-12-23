@@ -7,8 +7,10 @@ pub fn step_feature(move s0: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<
     let fl = state.fluid.clone()
     match msg {
         .Open(m) => {
+            // a clip that opens ends the old clip's export result (Retry, failure text); a failed open keeps it
+            let ex = if m is OpenMsg.Probed(_) { ExportState.Idle } else { state.export }
             let (o, fx) = step_open(state.open, m)
-            (AppState { open: o, strip: state.strip, trim: state.trim, export: state.export, fluid: fl, focus: state.focus }, fx)
+            (AppState { open: o, strip: state.strip, trim: state.trim, export: ex, fluid: fl, focus: state.focus }, fx)
         }
         .Strip(m) => {
             let (st, fx) = step_strip(state.strip, m.clone())
@@ -36,6 +38,6 @@ pub fn step_feature(move s0: AppState, msg: Msg, now_ms: u64) -> (AppState, Vec<
 }
 
 fn gate(move state: AppState, m: FluidMsg, now_ms: u64) -> (AppState, Vec<Effect>) {
-    let (f, fx) = step_fluid(state.fluid.clone(), m, busy(state.clone()), now_ms)
+    let (f, fx) = step_fluid(state.fluid.clone(), m, busy(state), now_ms)
     (AppState { open: state.open, strip: state.strip, trim: state.trim, export: state.export, fluid: f, focus: state.focus }, fx)
 }
