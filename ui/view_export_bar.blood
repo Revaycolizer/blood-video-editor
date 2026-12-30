@@ -12,7 +12,7 @@ pub fn bar_fill_w(pct: u64) -> f32 { BAR_W * (if pct > 100 { 100 } else { pct })
 /// the fill is the progress reached (none at 0 %) and the track is never outlined.
 pub fn export_bar(pct: u64, ink: ui.Color, mut v: ui.View<Msg>) {
     let track = v.style(ui.Style { bg: .Some(c_border()), radius: R4 })
-    let ease = ui.Transition.Curve(ui.motion.Spring { duration: 0.25, bounce: 0.0 })
+    let ease = ui.Transition.Curve(motion.Spring { duration: 0.25, bounce: 0.0 })
     let fill = v.style(ui.Style { bg: .Some(ink), radius: R4, animate: true, transition: ease })
     v.stack("export_bar", ui.Box { w: ui.Sizing.fixed(BAR_W), h: ui.Sizing.fixed(BAR_H), style: track }) { mut v =>
         v.rect("export_fill", ui.Box { w: ui.Sizing.fixed(bar_fill_w(pct)), h: ui.Sizing.fixed(BAR_H), style: fill })
