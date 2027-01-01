@@ -1,6 +1,6 @@
 # Blood video editor
 
-A small Linux (X11) desktop video trimmer written in Blood 0.0.19 with its native `ui` toolkit.
+A small Linux (X11) desktop video trimmer written in Blood 0.0.29 with its native `ui` toolkit.
 Open an mp4, see a thumbnail strip, drag In and Out handles with a still-frame preview that follows the
 playhead, and export the trimmed clip.
 It shows typed effects (`provide`-swapped fakes in tests) and measured speed in a small app.
@@ -17,7 +17,7 @@ Not built: play, cut, undo, multi-track, audio editing (see `docs/next-steps.md`
 
 ## Requirements
 
-Linux with X11, Blood 0.0.19 at `~/.blood/bin/blood`, clang-18, `/usr/bin/ffmpeg` and `/usr/bin/ffprobe`
+Linux with X11, Blood 0.0.29 at `~/.blood/bin/blood`, clang-18, `/usr/bin/ffmpeg` and `/usr/bin/ffprobe`
 (6.1.1), `zenity`, `xdg-open`. The wgpu-native library is fetched into the scratch dir by `tools/fetch-wgpu.sh`.
 
 ## Build
